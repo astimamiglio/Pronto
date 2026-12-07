@@ -12,7 +12,8 @@ LAYOUT: single phone column (max 620px), sticky progress in sessions, bottom fee
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip}
-#app{max-width:620px;margin:0 auto;padding:16px 16px 120px}
+#app{max-width:620px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(var(--side),env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(var(--side),env(safe-area-inset-left))}
+:root{--side:16px}@media (min-width:390px){:root{--side:20px}}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
@@ -161,3 +162,22 @@ input.ans:focus,textarea:focus{border-color:var(--teal);outline:none;box-shadow:
 .done-screen h1{animation:qin .5s cubic-bezier(.2,.8,.2,1) both}
 .stats div{animation:qin .5s cubic-bezier(.2,.8,.2,1) both}.stats div:nth-child(2){animation-delay:.08s}.stats div:nth-child(3){animation-delay:.16s}
 @media (hover:hover){.opt:hover:not([disabled]),.wt:hover,.unit:hover,.tile:hover:not([disabled]){border-color:var(--teal)}}
+
+/* ---- native-style lesson shell: content scrolls, actions pinned above keyboard & home indicator ---- */
+body.in-session{overflow:hidden;overscroll-behavior:none}
+body.in-session #app{position:fixed;left:0;right:0;top:var(--vvt,0);height:var(--vvh,100dvh);display:flex;flex-direction:column;padding-bottom:0;padding-top:max(6px,env(safe-area-inset-top))}
+body.in-session .top{position:static;flex:none;padding:6px 0 10px}
+body.in-session #q{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 2px 18px;margin:0 -2px}
+.dock{flex:none;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
+.dock:empty{display:none}
+.dock .btn{margin:0}
+body.in-session .fb{position:static;transform:none;display:none;flex:none;border-radius:22px 22px 0 0;margin:0 calc(-1 * max(var(--side),env(safe-area-inset-left)));padding:16px max(var(--side),env(safe-area-inset-left)) calc(14px + env(safe-area-inset-bottom))}
+body.in-session .fb.show{display:block;animation:sheet .34s cubic-bezier(.2,.9,.25,1.08)}
+@keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+.fbp{margin:0 0 12px;max-height:28vh;overflow-y:auto}
+/* placement result */
+.place .badge{display:inline-grid;place-items:center;width:150px;height:150px;border-radius:36px;background:var(--teal);color:#fff;box-shadow:0 14px 34px light-dark(rgba(13,92,99,.28),rgba(0,0,0,.4));animation:pop .6s cubic-bezier(.2,.8,.2,1) both}
+.place .badge b{font-size:58px;line-height:1}.place .badge span{font-size:14px;font-weight:700;opacity:.9;margin-top:-18px}
+/* comfortable sizes on larger iPhones */
+@media (min-width:400px){.prompt{font-size:20px}.opt{min-height:62px}}
+@media (max-height:700px){.big{margin:10px 0 4px}.speak{width:72px;height:72px}.emo{font-size:46px}}

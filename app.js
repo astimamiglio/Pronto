@@ -373,18 +373,35 @@ function levelTestSteps(lv){
   const ss = shuffle(us.flatMap(u => u.sentKeys).map(k => SMAP[k.slice(2)]).filter(x => x.tgt)).slice(0, 6).map(x => Q.cloze(x));
   const steps = shuffle([...ws, ...ss]); steps.forEach(q => q.noRetry = true); return steps;
 }
-function placement(i){
-  i = i || 0;
+function placement(i, results){
+  i = i || 0; results = results || [];
   const lv = LEVELS[i];
   runSession({title:'Placement · ' + lv, steps: levelTestSteps(lv), grade:false, onDone: res => {
     const acc = res.ok / Math.max(1, res.ok + res.bad);
-    if (acc >= 0.75 && i < LEVELS.length - 1) return placement(i + 1);
-    const start = acc >= 0.75 ? 'C1' : lv;
-    setLevel(start);
-    finish(res, (acc >= 0.75 ? 'Excellent — ' : lv + ': ' + Math.round(acc * 100) + '%. ') + 'Your course starts at ' + start + '. Everything below it is marked as known and will come back in short daily reviews so nothing is forgotten.');
+    results.push({lv, acc, pass: acc >= 0.75});
+    if (acc >= 0.75 && i < LEVELS.length - 1) return placement(i + 1, results);
+    const startLv = acc >= 0.75 ? 'C1' : lv;
+    const before = Object.keys(S.srs).length;
+    setLevel(startLv);
+    placementResult(results, startLv, Object.keys(S.srs).length - before);
   }});
 }
+const LEVEL_TITLE = {A1:'Beginner', A2:'Elementary', B1:'Intermediate', B2:'Upper-intermediate', C1:'Advanced'};
+function placementResult(results, lv, known){
+  shell(false); screen = 'done'; session = null;
+  const first = UNITS.find(u => !S.udone[u.id]);
+  const below = LEVELS.slice(0, LEVELS.indexOf(lv));
+  $app.innerHTML = '<div class="done-screen place"><p class="tiny muted" style="margin:0">Placement result</p><h1 style="font-size:30px;margin:6px 0 16px">You\'re placed at</h1>' +
+    '<div class="badge"><b>' + lv + '</b><span>' + LEVEL_TITLE[lv] + '</span></div>' +
+    '<div class="card" style="text-align:left;margin-top:20px">' + results.map(r => '<div class="exrow"><span class="lvl" style="flex:none">' + r.lv + '</span><span class="sp">' + (r.pass ? 'Passed' : 'Your level starts here') + '</span><b style="color:' + (r.pass ? 'var(--ok)' : 'var(--red)') + '">' + Math.round(r.acc * 100) + '%</b></div>').join('') + '</div>' +
+    '<p class="small muted" style="text-align:left">' + (below.length ? (below.length > 1 ? below.slice(0, -1).join(', ') + ' and ' + below[below.length - 1] : below[0]) + ' marked as known: ' + known + ' words and sentences will come back in short daily reviews so the basics stay solid. ' : '') + 'You can change your level any time in Settings.</p>' +
+    (first ? '<button class="btn" id="go1">Start: ' + esc(first.name) + '</button>' : '') +
+    '<button class="link" id="redo" style="display:block;margin:8px auto">Choose a different level</button></div>';
+  on('#go1', () => { const li = nextLesson(first); if (li >= 0 && (S.uopen[first.id] || status(first) === 'open')) startLesson(first, li); else unitScreen(first.id); });
+  on('#redo', onboarding);
+}
 function onboarding(){
+  shell(false);
   screen = 'onb';
   const opts = [
     ['A1','Beginner','I know only a few words'],
@@ -407,6 +424,16 @@ function onboarding(){
   window.scrollTo(0, 0);
 }
 
+/* ---------------- app shell (native-style lesson screen) ---------------- */
+function syncViewport(){
+  const v = window.visualViewport, h = v ? v.height : window.innerHeight, t = v ? v.offsetTop : 0;
+  document.documentElement.style.setProperty('--vvh', h + 'px');
+  document.documentElement.style.setProperty('--vvt', t + 'px');
+}
+if (window.visualViewport){ visualViewport.addEventListener('resize', syncViewport); visualViewport.addEventListener('scroll', syncViewport); }
+window.addEventListener('resize', syncViewport); syncViewport();
+const shell = on => { document.body.classList.toggle('in-session', !!on); if (!on) window.scrollTo(0, 0); };
+
 /* ---------------- session runner ---------------- */
 let screen = 'home', session = null;
 function runSession(o){
@@ -424,12 +451,16 @@ function render(){
   }
   const st = s.steps[s.i];
   const pct = s.i / s.steps.length * 100, prev = s.pct == null ? pct : s.pct; s.pct = pct;
-  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Close">✕</button><div class="bar"><i id="pbar" style="width:' + prev + '%"></i></div><span class="chip">' + (s.keys ? '🔑 ' + s.keys : '★ ' + s.xp) + '</span></div><div id="q"></div>' +
-    '<div class="fb" id="fb"><div class="in"><h3 id="fbh"></h3><p id="fbp"></p><button class="btn teal" id="fbn">Continue</button></div></div>';
+  shell(true);
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Close">✕</button><div class="bar"><i id="pbar" style="width:' + prev + '%"></i></div><span class="chip">' + (s.keys ? '🔑 ' + s.keys : '★ ' + s.xp) + '</span></div><div id="q"></div><div class="dock" id="dock"></div>' +
+    '<div class="fb" id="fb" role="status"><div class="in"><h3 id="fbh"></h3><div id="fbp" class="fbp"></div><button class="btn teal" id="fbn">Continue</button></div></div>';
   on('#quit', home);
   requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById('pbar'); if (b) b.style.width = pct + '%'; }));
-  R[st.t](document.getElementById('q'), st, (ok, msg, soft) => answered(st, ok, msg, soft));
-  window.scrollTo(0, 0);
+  const qel = document.getElementById('q');
+  R[st.t](qel, st, (ok, msg, soft) => answered(st, ok, msg, soft));
+  const dock = document.getElementById('dock');
+  qel.querySelectorAll('#go, #chk').forEach(b => dock.appendChild(b));
+  qel.scrollTop = 0;
 }
 function answered(st, ok, msg, soft){
   const s = session;
@@ -444,13 +475,16 @@ function answered(st, ok, msg, soft){
     if (!st.noRetry && !s.retried[rk]){ s.retried[rk] = 1; const c = Object.assign({}, st); if (c.opts) c.opts = shuffle(c.opts); s.steps.splice(Math.min(s.i + 3, s.steps.length), 0, c); }
   }
   save(); sfx(ok);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const dk = document.getElementById('dock'); if (dk) dk.style.display = 'none';
   const fb = document.getElementById('fb');
   fb.className = 'fb show ' + (ok ? 'ok' : 'bad');
   document.getElementById('fbh').dataset.icon = ok ? '✓' : '✕';
   document.getElementById('fbh').textContent = ok ? (soft ? 'Almost perfect' : pick(['Esatto!', 'Bravissima!', 'Perfetto!', 'Giusto!', 'Ottimo!'])) : 'Not quite';
   document.getElementById('fbp').innerHTML = msg || '';
-  const n = document.getElementById('fbn'); n.focus({preventScroll:true});
+  const n = document.getElementById('fbn');
   n.onclick = () => { s.i++; render(); };
+  setTimeout(() => { try { n.focus({preventScroll:true}); } catch(e){} syncViewport(); }, 60);
 }
 const next = () => { session.i++; render(); };
 function on(sel, fn, root){ const el = (root || $app).querySelector(sel); if (el) el.onclick = fn; }
@@ -485,7 +519,7 @@ function wireType(q, check){
   const inp = q.querySelector('#ans');
   inp.addEventListener('focus', () => setTimeout(() => inp.scrollIntoView({block:'center', behavior:'smooth'}), 300));
   q.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const p = inp.selectionStart || inp.value.length; inp.value = inp.value.slice(0, p) + b.dataset.acc + inp.value.slice(p); inp.focus(); inp.setSelectionRange(p + 1, p + 1); });
-  const go = () => { if (!inp.value.trim()) return; inp.disabled = true; q.querySelector('#chk').style.display = 'none'; check(inp.value); };
+  const go = () => { if (!inp.value.trim()) return; inp.disabled = true; document.getElementById('chk').style.display = 'none'; check(inp.value); };
   q.querySelector('#chk').onclick = go;
   inp.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } };
   setTimeout(() => { try { inp.focus(); } catch(e){} }, 300);
@@ -633,7 +667,7 @@ const R = {
     on('#skip', () => { session.skipped = (session.skipped || 0) + 1; next(); }, q);
     on('#chk', () => {
       const v = ta.value.trim(); if (!v) { ta.focus(); return; }
-      ta.disabled = true; q.querySelector('#chk').style.display = 'none';
+      ta.disabled = true; document.getElementById('chk').style.display = 'none';
       const r = speechScore(v, s.s), ok = r.score >= 0.8;
       speak(s.s);
       cb(ok, '<div class="diff it">' + r.words.map((w, i) => '<span class="w ' + (r.marks[i] ? 'ok' : 'bad') + '">' + esc(w) + '</span>').join(' ') + '</div><span class="small">' + Math.round(r.score * 100) + '% of the words recognised' + (ok ? '' : ' — listen, repeat it aloud twice, then move on') + '.</span>');
@@ -679,6 +713,7 @@ function transcript(u, upto){ return u.dialog.turns.slice(0, upto).map(t => t[0]
 function wireBubbles(q){ wire(q); q.querySelectorAll('.ent').forEach(b => b.onclick = () => b.parentNode.classList.toggle('showen')); }
 
 function finish(res, msg){
+  shell(false);
   screen = 'done'; session = null;
   const acc = res.ok + res.bad ? Math.round(res.ok / (res.ok + res.bad) * 100) : 100;
   $app.innerHTML = '<div class="done-screen"><h1 style="font-size:40px;color:var(--teal)">' + (acc >= 90 ? 'Eccellente!' : acc >= 70 ? 'Brava!' : 'Avanti così!') + '</h1><p class="muted">' + esc(msg) + '</p>' +
@@ -703,7 +738,7 @@ function nextAction(){
 let coach = null;
 function home(){
   if (!S.levelChosen && !Object.keys(S.srs).length) return onboarding();
-  screen = 'home'; session = null;
+  shell(false); screen = 'home'; session = null;
   const due = dueKeys().length, na = nextAction(), cu = curUnit();
   const nW = Object.keys(S.srs).filter(k => k[0] === 'W').length, nS = Object.keys(S.srs).filter(k => k[0] === 'S').length;
   const ladder = LEVELS.map(l => { const p = Math.round(levelPct(l) * 100); return '<div class="rung' + (p >= 50 ? ' full' : '') + '" title="' + l + ' ' + p + '%"><i style="width:' + p + '%"></i><b>' + l + '</b></div>'; }).join('');
@@ -733,6 +768,7 @@ function home(){
   window.scrollTo(0, 0);
 }
 function unitScreen(id){
+  shell(false);
   screen = 'unit';
   const u = unitOf(id), st = status(u), m = mastery(u), d = S.ul[u.id] || 0, t = u.tip;
   let body;
@@ -777,6 +813,7 @@ const TALK = [
 ];
 function parseJSON(t){ try { const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(t.slice(a, b + 1)); } catch(e){ return null; } }
 async function coachHome(){
+  shell(false);
   screen = 'coach';
   $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">AI coach</h2></div><p class="muted">Loading…</p>';
   on('#quit', home);
@@ -798,6 +835,7 @@ async function coachHome(){
   $app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => coachTalk(TALK[+b.dataset.t], lv));
 }
 function coachWrite(prompt, lv){
+  shell(false);
   screen = 'coach';
   $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">Write</h2></div><div class="card"><b>' + esc(prompt) + '</b><p class="tiny muted">Write in Italian. Tip: use the iPhone keyboard microphone to dictate, then correct the text.</p></div>' +
     '<textarea id="txt" lang="it" placeholder="Scrivi qui…"></textarea><div class="acc">' + ['à','è','é','ì','ò','ù'].map(c => '<button data-acc="' + c + '">' + c + '</button>').join('') + '</div><button class="btn teal" id="go">Correct my Italian</button><div id="out" style="margin-top:14px"></div>';
@@ -820,6 +858,7 @@ function coachWrite(prompt, lv){
   });
 }
 function coachTalk(sc, lv){
+  shell(false);
   screen = 'coach';
   const msgs = [];
   const sys = 'Role-play in Italian. You are ' + sc.r + '. The learner is a Bulgarian doctor (fluent in English) practising Italian at about ' + lv + ' level; she plays herself (the doctor / the customer). Keep your lines short (1–3 sentences), natural, at her level or slightly above. After each of her messages reply ONLY with JSON: {"reply": string (your next line in Italian, in character), "en": string (English translation of your line), "fix": string (if her last message had mistakes, a short correction in English quoting the corrected Italian; otherwise empty string)}. Start the conversation now with your first line.';
@@ -851,6 +890,7 @@ function coachTalk(sc, lv){
 
 /* ---------------- settings ---------------- */
 function settings(){
+  shell(false);
   screen = 'set';
   $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">Settings</h2></div>' +
     '<div class="card"><div class="toggle"><span><b>Challenge mode</b><br><span class="tiny muted">More typing, dictation and speaking</span></span><button class="btn ' + (S.hard ? 'teal' : 'ghost') + '" style="width:auto;min-height:44px;padding:8px 16px" id="hard">' + (S.hard ? 'On' : 'Off') + '</button></div>' +
