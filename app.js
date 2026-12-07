@@ -29,7 +29,7 @@ const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 
 /* ---------------- state & sync ---------------- */
 const KEY = 'pronto_v1';
-const fresh = () => ({srs:{}, keys:10, xp:0, streak:{d:'', n:0}, ul:{}, udone:{}, uopen:{}, slow:false, todayN:0, todayD:'', best:{}, updatedAt:0});
+const fresh = () => ({hard:true, srs:{}, keys:10, xp:0, streak:{d:'', n:0}, ul:{}, udone:{}, uopen:{}, slow:false, todayN:0, todayD:'', best:{}, updatedAt:0});
 let S = fresh();
 try { const l = JSON.parse(localStorage.getItem(KEY)); if (l && l.srs) S = Object.assign(fresh(), l); } catch(e){}
 let DOC = null, writing = false, dirty = false, saveTimer = null, syncNote = '';
@@ -205,11 +205,22 @@ function qFor(k){
     const w = WMAP[v]; if (!w) return null;
     const pr = pairFor(w);
     if (pr && Math.random() < 0.4) return Q.spellPick(w, pr);
+    const typeable = !w.w.includes(' ');
+    if (S.hard){
+      if (lv <= 1) return pick([Q.meanWord, Q.hearWord])(w);
+      if (lv === 2) return pick(typeable ? [Q.dictWord, Q.meanWord] : [Q.meanWord, Q.hearWord])(w);
+      return typeable ? Q.dictWord(w) : Q.meanWord(w);
+    }
     if (lv <= 1) return pick([Q.readWord, Q.hearWord])(w);
     if (lv === 2) return pick([Q.meanWord, Q.hearWord, Q.readWord])(w);
     return pick([Q.dictWord, Q.meanWord, Q.hearWord, Q.dictWord])(w);
   }
   const s = SMAP[v]; if (!s) return null;
+  if (S.hard){
+    if (lv <= 1) return pick([Q.buildSent, Q.hearSent])(s);
+    if (lv === 2) return pick(s.tgt ? [Q.clozeType, Q.buildSent, Q.dictSent] : [Q.buildSent, Q.dictSent])(s);
+    return pick(s.tgt ? [Q.dictSent, Q.clozeType, Q.speakSent] : [Q.dictSent, Q.speakSent])(s);
+  }
   if (lv <= 1) return pick([Q.readSent, Q.hearSent])(s);
   if (lv === 2) return pick(s.tgt ? [Q.readSent, Q.buildSent, Q.cloze] : [Q.readSent, Q.buildSent, Q.hearSent])(s);
   return pick(s.tgt ? [Q.dictSent, Q.clozeType, Q.buildSent, Q.speakSent] : [Q.dictSent, Q.buildSent, Q.hearSent, Q.speakSent])(s);
@@ -245,9 +256,14 @@ function startLesson(u, li){
     ws.forEach(w => steps.push(Q.introWord(w)));
     const qs = [];
     ws.forEach((w, i) => {
-      qs.push(Q.readWord(w)); qs.push(Q.meanWord(w));
-      const pr = pairFor(w);
-      qs.push(pr ? Q.spellPick(w, pr) : (late && i % 2 === 0 && !w.w.includes(' ') ? Q.dictWord(w) : Q.hearWord(w)));
+      const pr = pairFor(w), typeable = !w.w.includes(' ');
+      if (S.hard){
+        qs.push(Q.meanWord(w)); qs.push(Q.hearWord(w));
+        qs.push(pr ? Q.spellPick(w, pr) : (typeable ? Q.dictWord(w) : Q.readWord(w)));
+      } else {
+        qs.push(Q.readWord(w)); qs.push(Q.meanWord(w));
+        qs.push(pr ? Q.spellPick(w, pr) : (late && i % 2 === 0 && typeable ? Q.dictWord(w) : Q.hearWord(w)));
+      }
     });
     steps.push(...interleave(shuffle(qs), reviewMix(L.items, 4)));
   } else if (L.type === 'sent'){
@@ -256,11 +272,18 @@ function startLesson(u, li){
     ss.forEach(s => steps.push(Q.introSent(s)));
     const qs = [];
     ss.forEach((s, i) => {
-      qs.push(Q.readSent(s));
-      qs.push(s.tgt ? Q.cloze(s) : Q.hearSent(s));
-      qs.push(Q.buildSent(s));
-      if (LEVELS.indexOf(u.lvl) >= 2 && i < 2) qs.push(Q.dictSent(s));
-      if (LEVELS.indexOf(u.lvl) >= 1 && i === ss.length - 1) qs.push(Q.speakSent(s));
+      if (S.hard){
+        qs.push(Q.buildSent(s));
+        qs.push(s.tgt ? Q.clozeType(s) : Q.hearSent(s));
+        qs.push(i % 2 === 0 ? Q.dictSent(s) : Q.readSent(s));
+        if (i === ss.length - 1) qs.push(Q.speakSent(s));
+      } else {
+        qs.push(Q.readSent(s));
+        qs.push(s.tgt ? Q.cloze(s) : Q.hearSent(s));
+        qs.push(Q.buildSent(s));
+        if (LEVELS.indexOf(u.lvl) >= 2 && i < 2) qs.push(Q.dictSent(s));
+        if (LEVELS.indexOf(u.lvl) >= 1 && i === ss.length - 1) qs.push(Q.speakSent(s));
+      }
     });
     steps.push(...interleave(shuffle(qs), reviewMix(L.items, 4)));
   } else if (L.type === 'dialog'){
@@ -322,6 +345,58 @@ function startTestOut(u){
       finish(res, 'Passed! “' + u.name + '” is marked as known; its items join your reviews at an advanced level.');
     } else { save(); finish(res, Math.round(acc * 100) + '% — you need 80% to skip. Take the lessons: they will go quickly.'); }
   }});
+}
+
+/* ---------------- starting level ---------------- */
+function setLevel(lv){
+  const target = LEVELS.indexOf(lv), t = now();
+  const below = UNITS.filter(u => LEVELS.indexOf(u.lvl) < target);
+  const items = below.flatMap(u => u.items).filter(k => !S.srs[k]);
+  const span = Math.max(14, Math.ceil(items.length / 15));        // about 15 old items a day come back for review
+  shuffle(items).forEach((k, i) => { S.srs[k] = {lv:4, due: t + DAY * (1 + Math.floor(i / Math.max(1, items.length) * span)), ok:1, bad:0}; });
+  below.forEach(u => { S.udone[u.id] = true; S.uopen[u.id] = true; S.ul[u.id] = u.lessons.length; });
+  const first = UNITS.find(u => !S.udone[u.id]);
+  if (first) S.uopen[first.id] = true;                            // first unit of the chosen level opens free
+  S.levelChosen = lv; save();
+}
+function levelTestSteps(lv){
+  const us = UNITS.filter(u => u.lvl === lv && !u.story);
+  const ws = shuffle(us.flatMap(u => u.vocabKeys)).slice(0, 4).map(k => Q.meanWord(WMAP[k.slice(2)]));
+  const ss = shuffle(us.flatMap(u => u.sentKeys).map(k => SMAP[k.slice(2)]).filter(x => x.tgt)).slice(0, 6).map(x => Q.cloze(x));
+  const steps = shuffle([...ws, ...ss]); steps.forEach(q => q.noRetry = true); return steps;
+}
+function placement(i){
+  i = i || 0;
+  const lv = LEVELS[i];
+  runSession({title:'Placement · ' + lv, steps: levelTestSteps(lv), grade:false, onDone: res => {
+    const acc = res.ok / Math.max(1, res.ok + res.bad);
+    if (acc >= 0.75 && i < LEVELS.length - 1) return placement(i + 1);
+    const start = acc >= 0.75 ? 'C1' : lv;
+    setLevel(start);
+    finish(res, (acc >= 0.75 ? 'Excellent — ' : lv + ': ' + Math.round(acc * 100) + '%. ') + 'Your course starts at ' + start + '. Everything below it is marked as known and will come back in short daily reviews so nothing is forgotten.');
+  }});
+}
+function onboarding(){
+  screen = 'onb';
+  const opts = [
+    ['A1','Beginner','I know only a few words'],
+    ['A2','Elementary','I can introduce myself, order food, ask simple questions'],
+    ['B1','Intermediate','I can manage everyday conversations, with effort'],
+    ['B2','Upper-intermediate','I can talk about work and health, with some mistakes'],
+    ['C1','Advanced','I want polished, professional and medical Italian']
+  ];
+  const known = Object.keys(S.srs).length > 0;
+  $app.innerHTML = '<div class="hdr"><div class="logo">Pronto<span>.</span></div></div>' +
+    '<h1 style="font-size:32px;margin-bottom:8px">Where do you want to start?</h1><p class="muted">Pick your level, or take a 5-minute placement test. Levels below your start are marked as known and come back in short reviews, so the basics stay solid.</p>' +
+    '<button class="btn" id="pt" style="margin:14px 0">Not sure? Take the placement test</button>' +
+    opts.map(o => '<button class="unit" data-lv="' + o[0] + '"><div class="num">' + o[0] + '</div><div class="sp"><div class="ttl">' + o[1] + '</div><div class="tiny muted">' + o[2] + '</div></div></button>').join('') +
+    '<div class="card" style="margin-top:14px"><div class="toggle" style="border:0;padding:0"><span><b>Challenge mode</b><br><span class="tiny muted">More typing, dictation and speaking; less multiple choice.</span></span><button class="btn ' + (S.hard ? 'teal' : 'ghost') + '" style="width:auto;min-height:44px;padding:8px 16px" id="hard">' + (S.hard ? 'On' : 'Off') + '</button></div></div>' +
+    (known ? '<button class="link" id="back" style="display:block;margin:6px auto">Keep my current progress as it is</button>' : '');
+  on('#hard', () => { S.hard = !S.hard; save(); onboarding(); });
+  on('#pt', () => placement(0));
+  on('#back', () => { S.levelChosen = 'kept'; save(); home(); });
+  $app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { setLevel(b.dataset.lv); home(); });
+  window.scrollTo(0, 0);
 }
 
 /* ---------------- session runner ---------------- */
@@ -609,6 +684,7 @@ function nextAction(){
 }
 let coach = null;
 function home(){
+  if (!S.levelChosen && !Object.keys(S.srs).length) return onboarding();
   screen = 'home'; session = null;
   const due = dueKeys().length, na = nextAction(), cu = curUnit();
   const nW = Object.keys(S.srs).filter(k => k[0] === 'W').length, nS = Object.keys(S.srs).filter(k => k[0] === 'S').length;
@@ -625,6 +701,7 @@ function home(){
     '<p class="tiny muted" style="margin:0 0 12px">Each bar fills as you master that level in spaced reviews.</p>' +
     '<button class="btn" id="cont">' + esc(na.t) + '</button>' + (na.sub ? '<p class="tiny muted" style="text-align:center;margin:8px 0 0">' + esc(na.sub) + '</p>' : '') +
     (due && due < 10 ? '<button class="btn ghost" id="rev" style="margin-top:10px">Review ' + due + ' due</button>' : '') + '</div>' +
+    (!S.levelChosen ? '<div class="card" style="border:2px solid var(--red)"><b>Too easy?</b><p class="small" style="margin:4px 0 10px">Jump to your real level (A2, B1, B2 or C1) or take the placement test. Your progress so far is kept.</p><button class="btn" id="lvl">Choose my level</button></div>' : '') +
     '<div class="grid2">' +
       '<button class="tile" id="t-coach"><b>AI coach</b><span>Write or chat in Italian and get corrections</span></button>' +
       '<button class="tile" id="t-prac" ' + (nW ? '' : 'disabled') + '><b>Practice</b><span>Your weakest items · earns keys</span></button>' +
@@ -633,7 +710,7 @@ function home(){
       '<button class="tile" id="t-set"><b>Settings & help</b><span>Microphone setup, voice, backup</span></button>' +
     '</div>' + path +
     '<p class="tiny muted" style="text-align:center;margin-top:20px">' + esc(syncNote || 'Saving progress…') + '</p>';
-  on('#cont', na.fn); on('#rev', startReview); on('#t-prac', () => startPractice()); on('#t-listen', startListening); on('#t-speak', startSpeaking); on('#t-set', settings); on('#t-coach', coachHome);
+  on('#cont', na.fn); on('#rev', startReview); on('#lvl', onboarding); on('#t-prac', () => startPractice()); on('#t-listen', startListening); on('#t-speak', startSpeaking); on('#t-set', settings); on('#t-coach', coachHome);
   $app.querySelectorAll('[data-u]').forEach(b => b.onclick = () => unitScreen(+b.dataset.u));
   window.scrollTo(0, 0);
 }
@@ -758,6 +835,8 @@ function coachTalk(sc, lv){
 function settings(){
   screen = 'set';
   $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">Settings</h2></div>' +
+    '<div class="card"><div class="toggle"><span><b>Challenge mode</b><br><span class="tiny muted">More typing, dictation and speaking</span></span><button class="btn ' + (S.hard ? 'teal' : 'ghost') + '" style="width:auto;min-height:44px;padding:8px 16px" id="hard">' + (S.hard ? 'On' : 'Off') + '</button></div>' +
+    '<div class="toggle"><span><b>Starting level</b><br><span class="tiny muted">' + (S.levelChosen && S.levelChosen !== 'kept' ? 'Currently from ' + S.levelChosen : 'Not set') + '</span></span><button class="btn ghost" style="width:auto;min-height:44px;padding:8px 16px" id="chl">Change</button></div></div>' +
     '<div class="card"><div class="toggle"><span>Slower voice by default</span><button class="btn ' + (S.slow ? 'teal' : 'ghost') + '" style="width:auto;min-height:44px;padding:8px 16px" id="slow">' + (S.slow ? 'On' : 'Off') + '</button></div>' +
     '<div class="toggle"><span>Voice test</span><button class="btn ghost" style="width:auto;min-height:44px;padding:8px 16px" id="vt">Play</button></div>' +
     '<p class="tiny muted">' + (TTS ? 'Using the Claude voice.' : 'Using your device\'s Italian voice. On iPhone: Settings → Accessibility → Spoken Content → Voices → Italian, and download an enhanced voice (e.g. Alice or Federica) for the best sound.') + '</p></div>' +
@@ -768,6 +847,8 @@ function settings(){
     '<div class="card"><div class="toggle"><span>Reset all progress</span><button class="link" style="color:var(--red)" id="reset">Reset</button></div></div>';
   on('#quit', home);
   on('#slow', () => { S.slow = !S.slow; save(); settings(); });
+  on('#hard', () => { S.hard = !S.hard; save(); settings(); });
+  on('#chl', onboarding);
   on('#vt', () => speak('Buongiorno! Benvenuta a Padova. Come sta?'));
   on('#cp', async () => { const m = document.getElementById('bmsg'); try { await navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(S))))); m.textContent = 'Backup code copied — paste it into Notes to keep it safe.'; } catch(e){ document.getElementById('rs').value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); m.textContent = 'Copy the code shown in the box.'; } });
   on('#rst', () => { const m = document.getElementById('bmsg'); try { const d = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('rs').value.trim())))); if (!d.srs) throw 0; S = Object.assign(fresh(), d); save(); m.textContent = 'Restored.'; } catch(e){ m.textContent = 'That code is not valid.'; } });
@@ -776,6 +857,6 @@ function settings(){
 }
 
 /* ---------------- boot ---------------- */
-window.__dbg = { S: () => S, UNITS: () => UNITS, save, cur: () => session && session.steps[session.i], now: () => now(), finishNow: () => { if (session){ session.i = session.steps.length; render(); } } };
+window.__dbg = { setLevel, S: () => S, UNITS: () => UNITS, save, cur: () => session && session.steps[session.i], now: () => now(), finishNow: () => { if (session){ session.i = session.steps.length; render(); } } };
 fetch('data.json').then(r => r.json()).then(d => { prep(d); home(); }).catch(() => { $app.innerHTML = '<div class="boot"><div class="mark">Pronto</div><p>Could not load the course. Please reload.</p></div>'; });
 }
