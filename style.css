@@ -90,7 +90,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .build{min-height:62px;border-bottom:2px solid var(--line);margin:16px 0 12px;padding:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .wt{background:var(--card);border:2px solid var(--line);border-bottom-width:4px;border-radius:12px;padding:7px 11px;font-size:19px}
 .tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.wt.used{visibility:hidden}
+
 input.ans,textarea{width:100%;font:500 18px "Source Serif 4",Georgia,serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
 textarea{min-height:150px;font-size:17px;line-height:1.5}
 .acc{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
@@ -125,3 +125,39 @@ textarea{min-height:150px;font-size:17px;line-height:1.5}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--teal);border-radius:50%;animation:sp 1s linear infinite;vertical-align:middle}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---- interaction polish ---- */
+#q{animation:qin .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes qin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.opt,.wt,.unit,.tile,.btn,.speak,.lesson,.link,.acc button,.x{transition:transform .14s cubic-bezier(.2,.8,.2,1),background-color .18s,border-color .18s,color .18s,box-shadow .18s,opacity .18s}
+.opt:active,.wt:active,.unit:active,.tile:active,.lesson:active,.speak:active,.acc button:active{transform:scale(.96)}
+.opt.ok{animation:pop .4s cubic-bezier(.2,.8,.2,1)}
+.opt.bad{animation:shake .4s}
+.opt[disabled]:not(.ok):not(.bad){opacity:.55}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.045)}100%{transform:scale(1)}}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.build{min-height:72px;border:2px dashed var(--line);border-radius:16px;padding:10px;margin:16px 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:border-color .2s,background-color .2s}
+.build.full{border-style:solid;border-color:var(--teal)}
+.build .ph{font:500 14px Figtree,sans-serif;color:var(--mute);margin:auto}
+.wt{cursor:pointer}
+.wt.placed{background:var(--teal2);border-color:var(--teal);color:var(--ink)}
+.wt.pop{animation:pop .28s cubic-bezier(.2,.8,.2,1)}
+.wt.used{color:transparent;background:var(--line);border-color:transparent;box-shadow:none;pointer-events:none}
+.wt.good{background:var(--ok2);border-color:var(--ok);color:var(--ok)}
+.wt.wrong{background:var(--red2);border-color:var(--red);color:var(--red);animation:shake .4s}
+.tiles{min-height:60px}
+.fb{transition:transform .36s cubic-bezier(.2,.9,.25,1.12);box-shadow:0 -10px 30px rgba(0,0,0,.08)}
+.fb h3{display:flex;align-items:center;gap:10px}
+.fb h3::before{content:attr(data-icon);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:17px;color:#fff;flex:none}
+.fb.ok h3::before{background:var(--ok)}.fb.bad h3::before{background:var(--red)}
+.fb.show h3::before{animation:pop .4s .1s both}
+.top .bar i{transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.speak.playing{animation:ring 1.1s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 light-dark(rgba(13,92,99,.45),rgba(79,179,184,.5))}100%{box-shadow:0 0 0 16px rgba(13,92,99,0)}}
+.rung i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{width:0}}
+.unit .bar i{animation:grow .8s .1s cubic-bezier(.2,.8,.2,1) both}
+input.ans:focus,textarea:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 4px light-dark(rgba(13,92,99,.15),rgba(79,179,184,.2))}
+.done-screen h1{animation:qin .5s cubic-bezier(.2,.8,.2,1) both}
+.stats div{animation:qin .5s cubic-bezier(.2,.8,.2,1) both}.stats div:nth-child(2){animation-delay:.08s}.stats div:nth-child(3){animation-delay:.16s}
+@media (hover:hover){.opt:hover:not([disabled]),.wt:hover,.unit:hover,.tile:hover:not([disabled]){border-color:var(--teal)}}

@@ -71,12 +71,20 @@ let TTS = null, itVoice = null;
 use('tts').then(t => { TTS = t; });
 function pickVoice(){ try { const vs = speechSynthesis.getVoices(); itVoice = vs.find(v => /^it[-_]IT/i.test(v.lang) && /Alice|Federica|Google/i.test(v.name)) || vs.find(v => /^it/i.test(v.lang)) || null; } catch(e){} }
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch(e){}
+let playBtn = null, playT = null;
+function playing(on){
+  clearTimeout(playT);
+  document.querySelectorAll('.speak.playing').forEach(b => b.classList.remove('playing'));
+  if (on){ const b = playBtn && document.body.contains(playBtn) ? playBtn : document.querySelector('#q .speak'); if (b) b.classList.add('playing'); playT = setTimeout(() => playing(false), 8000); }
+  playBtn = null;
+}
 function speakLocal(text, slow){
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'it-IT'; if (itVoice) u.voice = itVoice; u.rate = slow ? 0.7 : 0.95; speechSynthesis.speak(u); } catch(e){}
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'it-IT'; if (itVoice) u.voice = itVoice; u.rate = slow ? 0.7 : 0.95; u.onend = u.onerror = () => playing(false); speechSynthesis.speak(u); } catch(e){ playing(false); }
 }
 function speak(text, slow){
   slow = slow || S.slow;
-  if (TTS){ TTS.speak(text, {language:'it', rate: slow ? 0.75 : 1}).catch(e => { if (e && (e.code === 'not_granted')) TTS = null; if (!e || e.code !== 'viewer_stopped') speakLocal(text, slow); }); return; }
+  playing(true);
+  if (TTS){ TTS.speak(text, {language:'it', rate: slow ? 0.75 : 1}).then(() => playing(false)).catch(e => { if (e && (e.code === 'not_granted')) TTS = null; if (!e || e.code !== 'viewer_stopped') speakLocal(text, slow); }); return; }
   speakLocal(text, slow);
 }
 function sfx(ok){
@@ -415,9 +423,11 @@ function render(){
     save(); return s.onDone({ok:s.ok, bad:s.bad, xp:s.xp, keys:s.keys});
   }
   const st = s.steps[s.i];
-  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Close">✕</button><div class="bar"><i style="width:' + (s.i / s.steps.length * 100) + '%"></i></div><span class="chip">' + (s.keys ? '🔑 ' + s.keys : '★ ' + s.xp) + '</span></div><div id="q"></div>' +
+  const pct = s.i / s.steps.length * 100, prev = s.pct == null ? pct : s.pct; s.pct = pct;
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Close">✕</button><div class="bar"><i id="pbar" style="width:' + prev + '%"></i></div><span class="chip">' + (s.keys ? '🔑 ' + s.keys : '★ ' + s.xp) + '</span></div><div id="q"></div>' +
     '<div class="fb" id="fb"><div class="in"><h3 id="fbh"></h3><p id="fbp"></p><button class="btn teal" id="fbn">Continue</button></div></div>';
   on('#quit', home);
+  requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById('pbar'); if (b) b.style.width = pct + '%'; }));
   R[st.t](document.getElementById('q'), st, (ok, msg, soft) => answered(st, ok, msg, soft));
   window.scrollTo(0, 0);
 }
@@ -436,6 +446,7 @@ function answered(st, ok, msg, soft){
   save(); sfx(ok);
   const fb = document.getElementById('fb');
   fb.className = 'fb show ' + (ok ? 'ok' : 'bad');
+  document.getElementById('fbh').dataset.icon = ok ? '✓' : '✕';
   document.getElementById('fbh').textContent = ok ? (soft ? 'Almost perfect' : pick(['Esatto!', 'Bravissima!', 'Perfetto!', 'Giusto!', 'Ottimo!'])) : 'Not quite';
   document.getElementById('fbp').innerHTML = msg || '';
   const n = document.getElementById('fbn'); n.focus({preventScroll:true});
@@ -445,8 +456,8 @@ const next = () => { session.i++; render(); };
 function on(sel, fn, root){ const el = (root || $app).querySelector(sel); if (el) el.onclick = fn; }
 function spk(text, big){ return '<button class="speak' + (big ? '' : ' sm') + '" data-say="' + esc(text) + '" aria-label="Play audio">' + SPK + '</button>'; }
 function wire(root){
-  root.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); speak(b.dataset.say); });
-  root.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => speak(b.dataset.slow, true));
+  root.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); playBtn = b.classList.contains('speak') ? b : null; speak(b.dataset.say); });
+  root.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => { playBtn = b.previousElementSibling && b.previousElementSibling.classList.contains('speak') ? b.previousElementSibling : null; speak(b.dataset.slow, true); });
 }
 const slowBtn = t => '<button class="slow" data-slow="' + esc(t) + '">Play slower</button>';
 function optsHTML(items, cls, label){ return '<div class="opts' + (cls.indexOf('one') >= 0 ? ' one' : '') + '">' + items.map((x, i) => '<button class="opt ' + cls + '" data-i="' + i + '">' + label(x) + '</button>').join('') + '</div>'; }
@@ -577,21 +588,28 @@ const R = {
   buildSent(q, st, cb){
     const s = st.s, NAMES = /^(Maria|Marco|Elena|Paolo|Bianchi|Rossi|Ferrari|Conti|Padova|Sofia|Varna|Roma|Venezia|Verona|Italia|Galileo|Vesalio|Fleming|Ancona)$/;
     const target = tokens(s.s).map((t, i) => i === 0 && !NAMES.test(t) ? t.toLowerCase() : t);
-    const extra = shuffle(sentDistr(s, 4).flatMap(x => tokens(x.s)).filter(t => !target.some(x => x.toLowerCase() === t.toLowerCase()))).slice(0, target.length > 5 ? 3 : 2);
+    const extra = shuffle(sentDistr(s, 4).flatMap(x => tokens(x.s)).filter(t => !target.some(x => x.toLowerCase() === t.toLowerCase()))).slice(0, target.length > 5 ? 3 : 2).map(t => NAMES.test(t) ? t : t.toLowerCase());
     const tiles = shuffle([...target, ...extra]).map((t, i) => ({t, i, used:false})), got = [];
-    q.innerHTML = '<div class="prompt">Build it in Italian</div><p class="en" style="font-size:19px"><b>' + esc(s.en) + '</b></p><div class="build it" id="bl"></div><div class="tiles it" id="tl"></div>' +
-      '<div class="row" style="justify-content:center"><button class="link" id="undo">Undo</button></div><button class="btn teal" id="chk" disabled>Check</button>';
-    const draw = () => {
-      q.querySelector('#bl').innerHTML = got.length ? got.map(t => '<span class="wt">' + esc(t.t) + '</span>').join('') : '<span class="tiny muted" style="font-family:Figtree">Tap the words in order</span>';
-      q.querySelector('#tl').innerHTML = tiles.map(t => '<button class="wt' + (t.used ? ' used' : '') + '" data-i="' + t.i + '">' + esc(t.t) + '</button>').join('');
-      q.querySelector('#chk').disabled = got.length !== target.length;
-      q.querySelectorAll('#tl .wt').forEach(b => b.onclick = () => { const t = tiles.find(x => x.i === +b.dataset.i); if (t.used || got.length >= target.length) return; t.used = true; got.push(t); draw(); });
+    let locked = false;
+    q.innerHTML = '<div class="prompt">Build it in Italian</div><p class="en" style="font-size:19px"><b>' + esc(s.en) + '</b></p>' +
+      '<div class="build it" id="bl" aria-live="polite"></div><div class="tiles it" id="tl"></div>' +
+      '<p class="tiny muted" style="text-align:center;margin:10px 0">Tap a word to place it. Tap a placed word to send it back.</p><button class="btn teal" id="chk" disabled>Check</button>';
+    const bl = q.querySelector('#bl'), tl = q.querySelector('#tl'), chk = q.querySelector('#chk');
+    const draw = added => {
+      bl.classList.toggle('full', got.length === target.length);
+      bl.innerHTML = got.length ? got.map((t, j) => '<button class="wt placed' + (t.i === added ? ' pop' : '') + '" data-g="' + j + '" aria-label="Remove ' + esc(t.t) + '">' + esc(t.t) + '</button>').join('') : '<span class="ph">Your sentence appears here</span>';
+      tl.innerHTML = tiles.map(t => '<button class="wt' + (t.used ? ' used' : '') + '" data-i="' + t.i + '"' + (t.used ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + esc(t.t) + '</button>').join('');
+      chk.disabled = got.length !== target.length;
+      bl.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { if (locked) return; const t = got.splice(+b.dataset.g, 1)[0]; t.used = false; draw(); });
+      tl.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if (locked) return; const t = tiles.find(x => x.i === +b.dataset.i); if (t.used || got.length >= target.length) return; t.used = true; got.push(t); draw(t.i); });
     };
-    on('#undo', () => { const t = got.pop(); if (t){ t.used = false; draw(); } }, q);
-    on('#chk', () => {
-      const ok = got.map(t => t.t.toLowerCase()).join(' ') === target.map(t => t.toLowerCase()).join(' ');
-      q.querySelector('#chk').style.display = 'none'; speak(s.s); cb(ok, '<b class="it">' + esc(s.s) + '</b>');
-    }, q);
+    chk.onclick = () => {
+      locked = true; chk.style.display = 'none';
+      const marks = got.map((t, j) => t.t.toLowerCase() === (target[j] || '').toLowerCase());
+      bl.querySelectorAll('[data-g]').forEach((b, j) => b.classList.add(marks[j] ? 'good' : 'wrong'));
+      const ok = marks.every(Boolean);
+      speak(s.s); cb(ok, '<b class="it">' + esc(s.s) + '</b>');
+    };
     draw();
   },
   dictSent(q, st, cb){
