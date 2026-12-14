@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rounds">
+<meta name="theme-color" content="#16325c">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Rounds — Medical review</title>
+<meta name="claude:search" content="A daily medical review app for newly graduated doctors that keeps core clinical knowledge fresh with spaced repetition. You answer short clinical questions, fill in doses and values, and flip key-fact cards across fields such as emergency, cardiology, infection and paediatrics, with a focus mode, a timed rapid-fire round, mock exams and AI clinical cases. It looks like a calm phone app in navy and clinical red with an ECG strip that tracks the daily goal. Similar to flashcard apps like Anki or language apps, but for medicine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<style>
+/*
+VOICE: calm, clinical, encouraging — a junior doctor's pocket review companion.
+PICTURE: an ECG rhythm strip on the home card that draws itself as the daily goal fills.
+COLOUR and TYPE: deep navy (dominant), white, one sharp clinical red; Figtree for UI, Source Serif for clinical stems.
+LAYOUT: single phone column (max 620px), pinned actions in sessions, bottom feedback sheet.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f9,#0d131d);--card:light-dark(#ffffff,#151e2b);--ink:light-dark(#111a2b,#e7ecf4);--mute:light-dark(#5a6579,#9aa7bb);
+  --line:light-dark(#dde3ec,#253246);--navy:light-dark(#16325c,#7fa7e0);--navy2:light-dark(#e6edf8,#172741);--navyink:light-dark(#ffffff,#0d131d);
+  --red:light-dark(#c62f2f,#ff8580);--btn:light-dark(#c62f2f,#c9413b);--red2:light-dark(#fbe8e8,#3a1c1d);--ok:light-dark(#11784a,#5fd39b);--ok2:light-dark(#e3f4ea,#13301f);--r:16px;--side:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (min-width:390px){:root{--side:20px}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip}
+#app{max-width:620px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(var(--side),env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(var(--side),env(safe-area-inset-left))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+.sf{font-family:"Source Serif 4",Georgia,serif}
+.muted{color:var(--mute)}.small{font-size:14px}.tiny{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+.boot{text-align:center;padding-top:30vh}.mark{font:800 44px Figtree;color:var(--navy);letter-spacing:-1px}.mark span{color:var(--red)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hdr{display:flex;align-items:center;gap:8px;margin:2px 0 16px}
+.logo{font-weight:800;font-size:28px;letter-spacing:-.8px;color:var(--navy)}
+.logo span{color:var(--red)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-weight:700;font-size:14px;white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.hero{background:light-dark(#16325c,#132a4d);color:#fff;border:0}
+.hero .muted{color:inherit;opacity:.8}
+.ecg{display:block;width:100%;height:84px;margin:8px 0 2px}
+.ecg .base{stroke:rgba(255,255,255,.22)}.ecg .done{stroke:#fff}.ecg .grid{stroke:rgba(255,255,255,.07)}
+.ecg .dot{fill:#ff8580}
+.goal{display:flex;align-items:baseline;gap:8px;margin:2px 0 14px}
+.goal b{font-size:34px;line-height:1}
+.btn{display:block;width:100%;min-height:52px;padding:14px;border-radius:14px;background:var(--btn);color:#fff;font-weight:800;font-size:17px;text-align:center;box-shadow:0 3px 0 light-dark(#8c1f1f,#a03a35)}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.btn.navy{background:var(--navy);color:var(--navyink);box-shadow:0 3px 0 light-dark(#0b1d38,#4f77ad)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.hero .btn.ghost{background:transparent;color:inherit;border-color:rgba(255,255,255,.5)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.sm{width:auto;min-height:44px;padding:8px 16px;font-size:15px}
+.lvh{display:flex;align-items:center;gap:8px;margin:22px 4px 10px;font-size:18px}
+.code{display:inline-grid;place-items:center;background:var(--ink);color:var(--bg);border-radius:7px;padding:2px 8px;font-size:13px;font-weight:800}
+.unit{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);margin-bottom:8px;min-height:64px}
+.unit .num{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;font-weight:800;background:var(--navy2);color:var(--navy);font-size:15px}
+.unit.off{opacity:.55}
+.unit.done .num{background:var(--navy);color:var(--navyink)}
+.unit .ttl{font-weight:800}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--navy);border-radius:99px;transition:width .3s}
+.unit .bar{margin-top:6px;height:5px}
+.duepill{font-size:12px;font-weight:800;color:var(--red);white-space:nowrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:left;min-height:88px}
+.tile b{display:block;font-size:16px}.tile span{font-size:13px;color:var(--mute)}
+.tile[disabled]{opacity:.45}
+.tile.ai b::after{content:" AI";font-size:11px;font-weight:800;color:var(--red);vertical-align:2px}
+.note{background:var(--navy2);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fchip{border:2px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:700;min-height:40px;background:var(--card)}
+.fchip.on{background:var(--navy);border-color:var(--navy);color:var(--navyink)}
+
+.top{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;padding:8px 0 12px;background:var(--bg)}
+.x{width:44px;height:44px;font-size:22px;color:var(--mute)}
+.top .bar{flex:1;height:10px}
+.tag{display:inline-block;font-size:12px;font-weight:800;color:var(--mute);margin-bottom:6px}
+.prompt{font-weight:800;font-size:19px;margin:6px 0 14px}
+.stem{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(21px,5.6vw,25px);line-height:1.38;margin:8px 0 6px}
+.gap{display:inline-block;min-width:70px;border-bottom:3px solid var(--navy);color:var(--navy);font-weight:700}
+.opts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}
+.opt{background:var(--card);border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;padding:12px 14px;min-height:56px;font-size:17px;font-weight:600;text-align:left}
+.opt.ok{background:var(--ok2);border-color:var(--ok);color:var(--ok)}
+.opt.bad{background:var(--red2);border-color:var(--red);color:var(--red)}
+.opt[disabled]{pointer-events:none}
+.link{color:var(--navy);font-weight:700;min-height:40px;padding:6px 4px}
+.flash{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:20px;min-height:200px;display:flex;flex-direction:column;justify-content:center}
+.flash .back{border-top:2px dashed var(--line);margin-top:16px;padding-top:16px;font-size:18px;line-height:1.5}
+.exrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.exrow:last-child{border-bottom:0}
+input.ans,textarea{width:100%;font:500 18px Figtree,system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{min-height:120px;font-size:17px;line-height:1.5}
+input.ans:focus,textarea:focus{border-color:var(--navy);outline:none;box-shadow:0 0 0 4px light-dark(rgba(22,50,92,.15),rgba(127,167,224,.2))}
+.fb{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .36s cubic-bezier(.2,.9,.25,1.12);z-index:9;border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(0,0,0,.08)}
+.fb.show{transform:none}.fb.ok{background:var(--ok2)}.fb.bad{background:var(--red2)}
+.fb .in{max-width:620px;margin:0 auto}
+.fb h3{font-size:19px;margin-bottom:4px;display:flex;align-items:center;gap:10px}.fb.ok h3{color:var(--ok)}.fb.bad h3{color:var(--red)}
+.fb h3::before{content:attr(data-icon);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:17px;color:#fff;flex:none}
+.fb.ok h3::before{background:var(--ok)}.fb.bad h3::before{background:var(--red)}
+.fbp{margin:0 0 12px;max-height:32vh;overflow-y:auto}
+.fbp .x2{display:block;margin-top:6px;font-size:15px}
+.fbrow{display:flex;gap:10px}
+.fbrow .btn{flex:1}
+.override{display:block;margin:0 0 10px;font-size:14px}
+.chat{display:flex;flex-direction:column;gap:10px}
+.bub{max-width:92%;border-radius:16px;padding:10px 13px}
+.bub.them{background:var(--card);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.bub.me{background:var(--navy2);align-self:flex-end;border-bottom-right-radius:4px}
+.bub .who{font-size:12px;font-weight:800;color:var(--mute)}
+.verdict{font-weight:800}.verdict.correct{color:var(--ok)}.verdict.partial{color:light-dark(#9a6700,#f2c14e)}.verdict.incorrect{color:var(--red)}
+.done-screen{text-align:center;padding-top:24px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.stats b{display:block;font-size:24px}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.toggle:last-child{border-bottom:0}
+.miss{border-left:4px solid var(--red);padding:8px 12px;margin:10px 0;background:var(--card);border-radius:0 10px 10px 0;text-align:left}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--navy);border-radius:50%;animation:sp 1s linear infinite;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+.timer{font-weight:800;font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+.timer.low{color:var(--red)}
+select{font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+
+#q{animation:qin .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes qin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.opt,.unit,.tile,.btn,.lesson,.link,.x,.fchip{transition:transform .14s cubic-bezier(.2,.8,.2,1),background-color .18s,border-color .18s,color .18s,box-shadow .18s,opacity .18s}
+.opt:active,.unit:active,.tile:active,.fchip:active{transform:scale(.97)}
+.opt.ok{animation:pop .4s cubic-bezier(.2,.8,.2,1)}
+.opt.bad{animation:shake .4s}
+.opt[disabled]:not(.ok):not(.bad){opacity:.55}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.top .bar i{transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.unit .bar i{animation:grow .8s .1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{width:0}}
+.done-screen h1{animation:qin .5s cubic-bezier(.2,.8,.2,1) both}
+@media (hover:hover){.opt:hover:not([disabled]),.unit:hover,.tile:hover:not([disabled]){border-color:var(--navy)}}
+
+body.in-session{overflow:hidden;overscroll-behavior:none}
+body.in-session #app{position:fixed;left:0;right:0;top:var(--vvt,0);height:var(--vvh,100dvh);display:flex;flex-direction:column;padding-bottom:0;padding-top:max(6px,env(safe-area-inset-top))}
+body.in-session .top{position:static;flex:none;padding:6px 0 10px}
+body.in-session #q{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 2px 18px;margin:0 -2px}
+.dock{flex:none;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
+.dock:empty{display:none}
+.dock .btn{margin:0}
+body.in-session .fb{position:static;transform:none;display:none;flex:none;border-radius:22px 22px 0 0;margin:0 calc(-1 * max(var(--side),env(safe-area-inset-left)));padding:16px max(var(--side),env(safe-area-inset-left)) calc(14px + env(safe-area-inset-bottom))}
+body.in-session .fb.show{display:block;animation:sheet .34s cubic-bezier(.2,.9,.25,1.08)}
+@keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+@media (max-height:700px){.stem{font-size:20px}.opt{min-height:50px;padding:10px 12px}}
+
+</style>
+</head>
+<body>
+<div id="app"><div class="boot"><div class="mark">Rounds<span>.</span></div><p>Loading your review deck…</p></div></div>
+<script>window.ROUNDS_DATA={"version": "December 2026", "fields": [{"id": "er", "code": "ER", "name": "Emergency & resuscitation", "sub": "ALS, anaphylaxis, shock, ABCDE", "src": "ERC resuscitation guidelines, Resuscitation Council anaphylaxis guidance", "topics": [{"id": "als", "name": "Cardiac arrest (ALS)", "items": [["c", "Adult cardiac arrest: adrenaline [1 mg] IV/IO every 3–5 minutes.", "0.5 mg|0.1 mg|10 mg", "Shockable rhythm: give after the 3rd shock. Non-shockable: as soon as IV/IO access is obtained."], ["c", "Refractory VF/pVT: amiodarone [300 mg] IV after the 3rd shock, then 150 mg after the 5th.", "150 mg|450 mg|600 mg", "Lidocaine 1 mg/kg is the alternative if amiodarone is unavailable."], ["q", "Which rhythms are shockable?", "VF and pulseless VT", "PEA and asystole|Asystole and pulseless VT|Any rhythm without a pulse", "Shock VF/pVT immediately; for PEA/asystole give CPR, early adrenaline and look for reversible causes."], ["c", "High-quality CPR: compression depth [5–6 cm] at 100–120 per minute.", "3–4 cm|7–8 cm|2–3 cm", "Allow full recoil, minimise interruptions, change compressor every 2 minutes."], ["c", "Adult CPR without an advanced airway: compression-to-ventilation ratio [30:2|30 to 2].", "15:2|5:1|30:1", "With a supraglottic or tracheal tube: continuous compressions, ventilate about 10 times per minute."], ["q", "How often do you pause for a rhythm check during CPR?", "Every 2 minutes", "Every 30 seconds|Every 5 minutes|Only after each adrenaline dose", "Keep the pause short: plan the next action before stopping compressions."], ["f", "The 4 Hs and 4 Ts (reversible causes of arrest)", "Hypoxia, Hypovolaemia, Hypo-/hyperkalaemia and metabolic, Hypo-/hyperthermia · Thrombosis (coronary or pulmonary), Tension pneumothorax, Tamponade, Toxins"], ["c", "After ROSC aim for SpO₂ [94–98]%.", "88–92|100|85–90", "Avoid both hypoxia and hyperoxia; target normocapnia and a systolic BP above 100 mmHg."], ["c", "After ROSC actively prevent fever above [37.7] °C for at least 72 hours in comatose patients.", "38.5|39.5|36", "Temperature control is part of post-resuscitation care (ERC/ESICM)."]]}, {"id": "shock", "name": "Anaphylaxis & shock", "items": [["c", "Adult anaphylaxis: adrenaline [0.5 mg] IM (0.5 mL of 1 mg/mL) into the anterolateral thigh.", "1 mg|0.05 mg|5 mg", "Repeat after 5 minutes if no improvement. IV adrenaline only by experienced staff with monitoring."], ["q", "First-line drug in anaphylaxis?", "IM adrenaline", "IV chlorphenamine|IV hydrocortisone|Nebulised salbutamol", "Antihistamines and steroids are not life-saving and must never delay adrenaline."], ["c", "Anaphylaxis, child 6–12 years: adrenaline [0.3 mg] IM.", "0.15 mg|0.5 mg|0.03 mg", "Under 6 years 0.15 mg; over 12 years 0.5 mg. Weight-based: 0.01 mg/kg, max 0.5 mg."], ["f", "The four types of shock", "Hypovolaemic (bleeding, losses) · Cardiogenic (MI, arrhythmia) · Obstructive (PE, tamponade, tension pneumothorax) · Distributive (sepsis, anaphylaxis, neurogenic)"], ["q", "First-line vasopressor in septic shock?", "Noradrenaline", "Dopamine|Adrenaline|Phenylephrine", "Add vasopressin if MAP remains low on moderate-dose noradrenaline."], ["c", "Septic shock: initial mean arterial pressure target [65] mmHg.", "55|80|90", "MAP = (systolic + 2 × diastolic) / 3."], ["c", "Shock index = heart rate / [systolic BP]; a value above 1 suggests significant shock.", "diastolic BP|MAP|respiratory rate", "Useful early warning in bleeding and sepsis, when BP is still preserved."]]}, {"id": "abcde", "name": "ABCDE & the acutely ill patient", "items": [["f", "ABCDE approach", "Airway · Breathing · Circulation · Disability (AVPU/GCS, glucose, pupils) · Exposure. Treat each problem as you find it, then reassess."], ["q", "GCS components and maximum scores?", "Eye 4, Verbal 5, Motor 6", "Eye 5, Verbal 5, Motor 5|Eye 4, Verbal 6, Motor 5|Eye 3, Verbal 5, Motor 6", "Total ranges from 3 to 15."], ["c", "GCS of [8] or less: the airway is at risk — call anaesthesia.", "12|10|5", "'GCS 8, intubate' is the classic rule of thumb, but airway protection is a clinical judgement."], ["c", "At risk of hypercapnic respiratory failure (e.g. COPD): target SpO₂ [88–92]%.", "94–98|98–100|80–85", "Most other acutely ill patients: 94–98%."], ["q", "In any patient with reduced consciousness, what must you check early?", "Capillary blood glucose", "Serum sodium|Urine toxicology|Ammonia", "'Don't ever forget glucose' (DEFG) — hypoglycaemia is quick to find and to fix."], ["c", "Suspected opioid toxicity with poor breathing: give [naloxone], titrated to respiration.", "flumazenil|atropine|N-acetylcysteine", "Small IV doses (e.g. 100–400 micrograms) avoid acute withdrawal; it is short-acting, so watch for re-sedation."]]}]}, {"id": "cv", "code": "CV", "name": "Cardiology", "sub": "ACS, arrhythmias, heart failure, hypertension", "src": "ESC guidelines (ACS 2023, AF 2024, hypertension 2024, heart failure 2021/2023)", "topics": [{"id": "acs", "name": "Acute coronary syndromes", "items": [["q", "STEMI criterion in V2–V3 for a man aged 40 or over?", "ST elevation ≥2 mm", "≥1 mm|≥0.5 mm|≥4 mm", "V2–V3: ≥2 mm men ≥40, ≥2.5 mm men <40, ≥1.5 mm women. Other leads: ≥1 mm in two contiguous leads."], ["c", "STEMI: primary PCI is preferred if it can be done within [120 minutes] of diagnosis; otherwise give fibrinolysis.", "6 hours|30 minutes|24 hours", "After fibrinolysis, transfer to a PCI centre."], ["c", "Aspirin loading dose in ACS: [150–300 mg] orally.", "75 mg|1 g|600 mg", "Then 75–100 mg daily, usually with a P2Y12 inhibitor for 12 months."], ["q", "Myocardial infarction requires…", "A rise and/or fall of troponin with at least one value above the 99th percentile, plus evidence of ischaemia", "Any detectable troponin|One troponin above twice normal|Chest pain with normal troponin", "A stable chronic elevation (e.g. CKD) is myocardial injury, not infarction."], ["q", "Inferior MI shows ST elevation in…", "II, III, aVF", "V1–V4|I, aVL, V5–V6|aVR only", "Record right-sided leads (V4R): RV infarction is preload-dependent."], ["q", "When should nitrates be avoided?", "Right ventricular infarction, hypotension, or a PDE-5 inhibitor in the last 24–48 h", "Any inferior wall MI|Diabetes|Age over 75", "Nitrates drop preload and can cause profound hypotension."], ["f", "STEMI equivalents (treat like STEMI)", "New/presumed LBBB or paced rhythm with ischaemic symptoms · Isolated posterior MI (ST depression V1–V3, tall R) · ST elevation in aVR with multilead ST depression · de Winter T waves"]]}, {"id": "ecg", "name": "Arrhythmias & ECG", "items": [["c", "Normal PR interval: [120–200] ms.", "80–120|200–300|60–100", "Longer than 200 ms = first-degree AV block."], ["c", "A QRS is broad when it is ≥ [120] ms.", "100|80|160", "Broad-complex tachycardia: treat as VT until proven otherwise."], ["c", "QTc is prolonged above about [450] ms in men (470 ms in women).", "350|400|550", "Above 500 ms the risk of torsades rises sharply."], ["q", "Tachyarrhythmia with shock, syncope, myocardial ischaemia or heart failure?", "Synchronised DC cardioversion", "Adenosine|IV amiodarone first|Observe and repeat ECG", "Adverse features mean electricity first (up to 3 attempts), then amiodarone."], ["c", "Stable regular narrow-complex tachycardia after vagal manoeuvres: adenosine [6 mg] rapid IV bolus.", "3 mg|12 mg|1 mg", "Then 12 mg, then 18 mg (ERC). Warn the patient about a brief sense of doom."], ["c", "Symptomatic bradycardia: atropine [500 micrograms] IV, repeat up to 3 mg.", "100 micrograms|5 mg|50 micrograms", "ERC dose. AHA uses 1 mg. Then pacing, isoprenaline or adrenaline."], ["q", "AF stroke-risk score in the ESC 2024 guidelines?", "CHA₂DS₂-VA", "HAS-BLED|CURB-65|Wells score", "ESC 2024 dropped the sex category from CHA₂DS₂-VASc. Anticoagulation is recommended at ≥2 and should be considered at 1."], ["q", "Classic ECG sign of hyperkalaemia?", "Peaked T waves", "U waves|Delta wave|Long QT with flat T", "Progression: peaked T → flat P, long PR → broad QRS → sine wave → arrest."], ["q", "Torsades de pointes: first treatment?", "IV magnesium sulfate 2 g", "Amiodarone|Adenosine|Verapamil", "Also stop QT-prolonging drugs and correct potassium; cardiovert if pulseless or unstable."], ["q", "P waves and QRS complexes with no relationship to each other?", "Third-degree (complete) heart block", "Mobitz I|Mobitz II|First-degree block", "Needs pacing; Mobitz II also carries a high risk of asystole."]]}, {"id": "hf", "name": "Heart failure & hypertension", "items": [["f", "The four pillars of HFrEF therapy", "ACE inhibitor / ARNI (sacubitril–valsartan) · Beta-blocker · MRA (spironolactone/eplerenone) · SGLT2 inhibitor (dapagliflozin/empagliflozin)"], ["c", "HFrEF is defined by an LVEF of [40]% or less.", "50|55|30", "41–49% = mildly reduced (HFmrEF); ≥50% with symptoms and structural changes = HFpEF."], ["q", "Acute pulmonary oedema with normal or high BP: core treatment?", "Sit up, oxygen if hypoxic, IV loop diuretic, nitrates, consider CPAP", "IV fluids bolus|Beta-blocker IV|Morphine for everyone", "Morphine is no longer routine. Look for the trigger: ACS, arrhythmia, hypertension, valve, infection."], ["c", "Office hypertension (ESC 2024): blood pressure ≥ [140/90] mmHg.", "130/80|120/80|160/100", "120–139/70–89 is 'elevated BP'. Confirm with home or ambulatory measurement."], ["c", "ESC 2024: target systolic BP for most treated adults is [120–129] mmHg, if tolerated.", "130–139|below 110|140–149", "Be more lenient in frailty, orthostatic hypotension or limited life expectancy."], ["q", "Hypertensive emergency means…", "Severely raised BP with acute organ damage", "Any BP over 180/110|BP over 200 without symptoms|BP not falling on two drugs", "Emergency needs IV treatment with controlled lowering; without organ damage, lower gradually with oral drugs."], ["q", "Which antihypertensives are contraindicated in pregnancy?", "ACE inhibitors and ARBs", "Labetalol|Nifedipine|Methyldopa", "They are fetotoxic in the 2nd and 3rd trimesters."]]}]}, {"id": "rs", "code": "RS", "name": "Respiratory", "sub": "Asthma, COPD, PE, pneumonia, pneumothorax", "src": "GINA, GOLD, ESC PE 2019, BTS, ATLS", "topics": [{"id": "airways", "name": "Asthma & COPD", "items": [["f", "Life-threatening asthma features", "SpO₂ <92%, PEF <33% best, silent chest, cyanosis, poor effort, exhaustion, arrhythmia, hypotension, altered consciousness, normal or raised PaCO₂"], ["q", "Tiring asthmatic with a 'normal' PaCO₂?", "Life-threatening: impending respiratory failure", "Reassuring|Hyperventilation resolved|Metabolic compensation", "In acute asthma PaCO₂ should be low. Normal or high = call ICU."], ["c", "Acute severe asthma not responding to bronchodilators: IV magnesium sulfate [2 g] over 20 minutes.", "10 g|200 mg|5 g", "Alongside oxygen, back-to-back salbutamol, ipratropium and steroids."], ["q", "GINA: as-needed SABA alone in adults and adolescents is…", "Not recommended — use as-needed ICS–formoterol (or ICS whenever SABA is taken)", "First-line for mild asthma|Preferred in pregnancy|Fine if used under twice a week", "SABA-only treatment raises the risk of severe exacerbations and death."], ["c", "COPD is confirmed by post-bronchodilator FEV₁/FVC below [0.70].", "0.80|0.50|0.90", "Spirometry is required; symptoms alone are not enough."], ["q", "COPD exacerbation: pH 7.30, raised PaCO₂ despite optimal medical treatment?", "Non-invasive ventilation (BiPAP)", "CPAP|High-flow 100% oxygen|Wait and repeat gas in 24 h", "Acute hypercapnic respiratory acidosis (pH <7.35) is the indication for NIV."], ["c", "COPD exacerbation: prednisolone [40 mg] daily for 5 days.", "10 mg|100 mg|5 mg", "Add antibiotics if sputum becomes purulent or the patient needs ventilation."]]}, {"id": "chest", "name": "PE, pneumonia & pneumothorax", "items": [["f", "CURB-65", "Confusion · Urea >7 mmol/L · Respiratory rate ≥30 · BP systolic <90 or diastolic ≤60 · Age ≥65. 0–1 home, 2 consider admission, ≥3 severe."], ["q", "Suspected PE with an 'unlikely' Wells score?", "D-dimer: if negative, PE is excluded", "CT pulmonary angiogram straight away|Start thrombolysis|V/Q scan for everyone", "High clinical probability: go straight to CTPA (and anticoagulate while waiting if no contraindication)."], ["q", "Age-adjusted D-dimer cut-off over 50 years?", "Age × 10 µg/L (FEU)", "Always 500 µg/L|Age × 100 µg/L|Not used over 50", "Improves specificity in older patients without losing safety."], ["q", "High-risk (massive) PE with shock?", "Systemic thrombolysis (e.g. alteplase)", "LMWH only|IVC filter|Aspirin", "Surgical or catheter therapy if thrombolysis is contraindicated or fails."], ["q", "Most common cause of community-acquired pneumonia?", "Streptococcus pneumoniae", "Staphylococcus aureus|Klebsiella pneumoniae|Pseudomonas aeruginosa", "Atypicals (Mycoplasma, Legionella, Chlamydophila) and viruses are also common."], ["q", "Tension pneumothorax: management?", "Immediate decompression (needle or finger thoracostomy), then chest drain — no X-ray first", "Chest X-ray then drain|High-flow oxygen and observe|CT chest", "It is a clinical diagnosis: hypotension, hypoxia, absent breath sounds, tracheal deviation is a late sign."], ["c", "Adult needle decompression (ATLS 10th ed.): [4th–5th intercostal space], just anterior to the mid-axillary line.", "2nd ICS, mid-axillary|7th ICS, posterior|1st ICS, midclavicular", "The 2nd ICS mid-clavicular site is still used in children; the chest wall is often too thick there in adults."]]}]}, {"id": "id", "code": "ID", "name": "Infection & antibiotics", "sub": "Sepsis, empirical therapy, stewardship", "src": "Surviving Sepsis Campaign 2021, ESCMID, EAU, EMA safety notices", "topics": [{"id": "sepsis", "name": "Sepsis", "items": [["f", "Sepsis-3 definition", "Life-threatening organ dysfunction (acute SOFA increase ≥2) caused by a dysregulated host response to infection."], ["f", "qSOFA", "Respiratory rate ≥22 · Altered mentation · Systolic BP ≤100. Two or more = higher risk of death. A warning sign, not a stand-alone screening tool."], ["c", "Septic shock: vasopressors needed for MAP ≥65 and lactate above [2] mmol/L despite adequate fluids.", "4|1|10", "Mortality is over 40%."], ["c", "Probable septic shock: give antibiotics within [1 hour].", "6 hours|24 hours|3 hours", "Possible sepsis without shock: rapid assessment, antibiotics within 3 hours if concern persists."], ["c", "Sepsis with hypoperfusion: at least [30 mL/kg] IV crystalloid in the first 3 hours.", "10 mL/kg|60 mL/kg|5 mL/kg", "Give in boluses and reassess (capillary refill, lactate, dynamic measures)."], ["q", "Preferred resuscitation fluid in sepsis?", "Balanced crystalloid (e.g. Ringer's lactate)", "Hydroxyethyl starch|5% glucose|Gelatin", "Starches harm the kidneys; glucose 5% is not a resuscitation fluid."], ["q", "Blood cultures in sepsis: when?", "Before antibiotics, as long as this does not delay them", "Only if fever >39 °C|After the first dose|Only after 48 h without response", "Take at least two sets."]]}, {"id": "abx", "name": "Empirical therapy & key bugs", "items": [["q", "Suspected bacterial meningitis, adult under 50, Europe?", "Ceftriaxone (or cefotaxime) + dexamethasone, add amoxicillin/ampicillin if over 50 or immunocompromised", "Amoxicillin alone|Vancomycin alone|Wait for the LP result", "Give antibiotics first if LP is delayed (e.g. waiting for CT). Ampicillin covers Listeria."], ["q", "Ceftriaxone does NOT cover…", "Enterococci, Listeria, MRSA, Pseudomonas", "Streptococcus pneumoniae|Neisseria meningitidis|E. coli", "Remember these four gaps for every cephalosporin."], ["q", "First-line for a first episode of C. difficile infection?", "Oral fidaxomicin or oral vancomycin", "IV vancomycin|IV metronidazole|Ciprofloxacin", "IV vancomycin does not reach the colon. Stop the culprit antibiotic if possible."], ["q", "Drug for serious MRSA infection?", "Vancomycin (alternatives: linezolid, daptomycin)", "Flucloxacillin|Ceftriaxone|Amoxicillin–clavulanate", "Monitor vancomycin levels and renal function."], ["q", "Main toxicities of gentamicin?", "Nephrotoxicity and ototoxicity", "Hepatotoxicity|QT prolongation|Bone-marrow suppression", "Once-daily dosing with level monitoring; avoid with loop diuretics where possible."], ["q", "Uncomplicated cystitis in a non-pregnant woman: first-line?", "Nitrofurantoin, fosfomycin (single dose) or pivmecillinam", "Ciprofloxacin|IV ceftriaxone|Amoxicillin", "Keep fluoroquinolones for when nothing else fits (EAU / EMA)."], ["q", "EMA safety warnings for fluoroquinolones include…", "Tendinopathy and tendon rupture, aortic aneurysm, neuropathy, QT prolongation", "Gingival hyperplasia|Red man syndrome|Disulfiram-like reaction", "Avoid for mild or self-limiting infections, especially in older people and with steroids."], ["q", "Penicillin anaphylaxis: cross-reactivity with cephalosporins is…", "Low (about 1–2%), mainly with similar side chains", "Around 50%|Total — all beta-lactams are banned|Zero", "Choose a cephalosporin with a different side chain, or a non-beta-lactam, and record the allergy precisely."]]}]}, {"id": "rn", "code": "RN", "name": "Kidney, fluids & electrolytes", "sub": "Potassium, sodium, AKI, acid–base", "src": "ERC, KDIGO, European hyponatraemia guideline 2014", "topics": [{"id": "lytes", "name": "Electrolytes", "items": [["c", "Severe hyperkalaemia: K⁺ ≥ [6.5] mmol/L.", "5.5|8|5.0", "Get an ECG and act immediately; repeat a sample if haemolysis is suspected but do not wait to treat."], ["c", "Hyperkalaemia with ECG changes: first give IV [calcium] to stabilise the myocardium.", "insulin|bicarbonate|furosemide", "10 mL 10% calcium chloride or 30 mL 10% calcium gluconate. It does not lower potassium."], ["c", "Shift potassium into cells: [10 units] soluble insulin with 25 g glucose IV.", "100 units|1 unit|50 units", "Check glucose for 6 hours after. Add nebulised salbutamol; then remove K⁺ (binders, dialysis)."], ["q", "Maximum correction of chronic hyponatraemia?", "≤10 mmol/L in 24 h (≤8 if high risk)", "≤20 mmol/L in 24 h|No limit if symptomatic|≤2 mmol/L in 24 h", "Overcorrection causes osmotic demyelination. High risk: alcohol, malnutrition, hypokalaemia, liver disease."], ["q", "Hyponatraemia with seizures or coma?", "150 mL 3% NaCl over 20 min, repeat; aim for a rise of 5 mmol/L", "Fluid restriction|Tolvaptan|0.9% NaCl 1 L over 8 h", "Once symptoms improve, stop hypertonic saline and keep within the 24 h limit."], ["q", "Hypokalaemia not responding to replacement: check…", "Magnesium", "Calcium|Phosphate|Sodium", "Low magnesium causes renal potassium wasting."], ["q", "Acute severe hypercalcaemia: first step?", "IV 0.9% saline rehydration, then an IV bisphosphonate", "Furosemide alone|Oral calcium restriction|Calcitonin only", "Look for the cause: PTH (primary hyperparathyroidism) vs malignancy."]]}, {"id": "aki", "name": "AKI, CKD & acid–base", "items": [["f", "KDIGO definition of AKI", "Creatinine rise ≥0.3 mg/dL (26.5 µmol/L) within 48 h, or ≥1.5× baseline within 7 days, or urine output <0.5 mL/kg/h for 6 h."], ["f", "Urgent dialysis indications (AEIOU)", "Acidosis (refractory) · Electrolytes (refractory hyperkalaemia) · Intoxication (dialysable toxin) · Overload (refractory) · Uraemia (pericarditis, encephalopathy, bleeding)"], ["c", "Anion gap = Na⁺ − (Cl⁻ + [HCO₃⁻|bicarbonate|hco3]).", "K⁺|lactate|albumin", "Normal about 8–12 mmol/L. Correct for low albumin."], ["f", "Causes of a high anion gap metabolic acidosis", "Lactate · Ketones (diabetic, alcoholic, starvation) · Renal failure · Toxins: methanol, ethylene glycol, salicylates, paracetamol (5-oxoproline)"], ["c", "Winter's formula: expected PaCO₂ (mmHg) = 1.5 × HCO₃⁻ + [8] ± 2.", "4|12|20", "If measured PaCO₂ is higher, there is also a respiratory acidosis."], ["q", "CKD stage with eGFR 30–44?", "G3b", "G3a|G4|G2", "G3a 45–59, G3b 30–44, G4 15–29, G5 <15."], ["q", "Metformin and kidney function?", "Review/reduce dose below eGFR 45, stop below 30", "Stop below eGFR 60|No adjustment needed|Double dose in CKD", "Also pause it during acute illness or with iodinated contrast in AKI risk."]]}]}, {"id": "en", "code": "EN", "name": "Endocrinology & diabetes", "sub": "DKA, HHS, hypoglycaemia, thyroid, adrenal", "src": "ADA, JBDS, ESE, Endocrine Society", "topics": [{"id": "dm", "name": "Diabetes & emergencies", "items": [["f", "DKA diagnosis", "Ketones ≥3 mmol/L (or ketonuria ++), glucose >11 mmol/L / 200 mg/dL or known diabetes, and pH <7.3 and/or bicarbonate <15 (UK) or <18 mmol/L (ADA 2024)."], ["c", "DKA: fixed-rate IV insulin [0.1 units/kg/h].", "1 unit/kg/h|0.01 units/kg/h|10 units/h for everyone", "Fluids first; continue long-acting basal insulin."], ["q", "Before starting insulin in DKA, check…", "Potassium — if below 3.3 mmol/L, replace before insulin", "Phosphate|Amylase|HbA1c", "Insulin drives K⁺ into cells: total body potassium is low even if serum K⁺ looks normal."], ["q", "Euglycaemic DKA is associated with…", "SGLT2 inhibitors", "Metformin|DPP-4 inhibitors|Sulfonylureas", "Check ketones in unwell patients on gliflozins even when glucose is near normal."], ["c", "Hypoglycaemia: glucose below [3.9 mmol/L|70 mg/dL] (70 mg/dL).", "5.5 mmol/L|2.0 mmol/L|7.0 mmol/L", "Below 3.0 mmol/L (54 mg/dL) is clinically significant."], ["q", "Unconscious hypoglycaemic patient with IV access?", "IV glucose (e.g. 100 mL 20% or 200 mL 10%)", "50 mL 50% glucose by mouth|Insulin infusion|Wait for lab glucose", "No IV access: glucagon 1 mg IM (less effective after alcohol or in liver disease)."], ["c", "Diabetes is diagnosed with HbA1c ≥ [48] mmol/mol (6.5%).", "42|58|39", "Fasting glucose ≥126 mg/dL (7.0 mmol/L), or 2-h OGTT / random ≥200 mg/dL (11.1) with symptoms."], ["q", "HHS differs from DKA by…", "Very high glucose (often >30 mmol/L), osmolality >320 mOsm/kg, no significant ketoacidosis", "Low glucose|Faster onset in young people|Higher ketones", "Older patients, severe dehydration; replace fluids slowly and use insulin cautiously."]]}, {"id": "glands", "name": "Thyroid & adrenal", "items": [["q", "Adrenal crisis: immediate treatment?", "Hydrocortisone 100 mg IV/IM plus IV fluids", "Fludrocortisone orally|Dexamethasone 0.5 mg|Wait for cortisol result", "Take a cortisol sample if possible, but never delay hydrocortisone."], ["f", "Steroid sick-day rules", "Double the usual glucocorticoid dose during fever or illness · IM hydrocortisone if vomiting · Carry a steroid emergency card · Seek help early"], ["q", "Low TSH with high free T4?", "Primary hyperthyroidism", "Primary hypothyroidism|Sick euthyroid only|Secondary hypothyroidism", "High TSH with low fT4 is primary hypothyroidism; low TSH with low fT4 suggests pituitary disease."], ["q", "Thyroid storm: order of treatment?", "Beta-blocker, thionamide (PTU/methimazole), then iodine at least 1 h later, plus steroids", "Iodine first, then thionamide|Levothyroxine|Radioiodine immediately", "Iodine before a thionamide can fuel more hormone synthesis."], ["q", "Myxoedema coma: treat with…", "IV levothyroxine plus hydrocortisone until adrenal insufficiency is excluded", "Oral levothyroxine alone|Carbimazole|Warm IV fluids only", "Plus supportive care: ventilation, careful warming, correct hyponatraemia and glucose."], ["q", "Hypercalcaemia with a suppressed PTH suggests…", "Malignancy (PTHrP, bone metastases, myeloma)", "Primary hyperparathyroidism|Vitamin D deficiency|Familial hypocalciuric hypercalcaemia", "High or inappropriately normal PTH = primary hyperparathyroidism."]]}]}, {"id": "gi", "code": "GI", "name": "Gastroenterology & liver", "sub": "GI bleeding, pancreatitis, cirrhosis", "src": "ESGE, Baveno VII, EASL", "topics": [{"id": "gibleed", "name": "GI bleeding & liver", "items": [["f", "Glasgow-Blatchford score", "Upper GI bleed risk: urea, haemoglobin, systolic BP, pulse, melaena, syncope, liver disease, heart failure. Score 0–1: low risk, consider outpatient care."], ["q", "Suspected variceal bleed: give before endoscopy…", "A vasoactive drug (terlipressin, somatostatin or octreotide) plus IV antibiotics (e.g. ceftriaxone)", "PPI only|Tranexamic acid|Vitamin K only", "Antibiotic prophylaxis cuts infection, rebleeding and death in cirrhosis."], ["c", "Upper GI bleed: restrictive transfusion threshold Hb below [7] g/dL (8 with cardiovascular disease).", "10|5|12", "Target 7–9 g/dL. Over-transfusion raises portal pressure in variceal bleeding."], ["c", "Upper GI bleed: endoscopy within [24 hours] (ESGE).", "72 hours|1 week|2 hours", "After resuscitation; sooner in suspected variceal bleeding (within 12 h)."], ["q", "Spontaneous bacterial peritonitis is diagnosed with…", "Ascitic neutrophils ≥250 cells/mm³", "Ascitic protein >25 g/L|Any ascites with fever|SAAG <11 g/L", "Treat with IV antibiotics plus albumin."], ["q", "Large-volume paracentesis (>5 L): give…", "Albumin 8 g per litre removed", "0.9% saline 1 L per litre|Nothing|Furosemide", "Prevents post-paracentesis circulatory dysfunction."], ["q", "Hepatic encephalopathy treatment?", "Lactulose (2–3 soft stools daily) ± rifaximin, and treat the trigger", "Protein-free diet|Benzodiazepines|Loperamide", "Triggers: infection, GI bleed, constipation, sedatives, electrolytes."]]}, {"id": "abdo", "name": "Pancreas & biliary", "items": [["f", "Acute pancreatitis: 2 of 3", "Typical epigastric pain radiating to the back · Lipase/amylase >3× upper limit · Typical imaging findings"], ["q", "Most common causes of acute pancreatitis?", "Gallstones and alcohol", "Drugs and trauma|Hypercalcaemia and infection|ERCP and scorpion venom", "Check triglycerides and calcium in others."], ["q", "Acute pancreatitis fluids?", "Moderate goal-directed Ringer's lactate, not aggressive", "Restrict all fluids|Albumin only|Aggressive 20 mL/kg bolus then 3 mL/kg/h for all", "Aggressive resuscitation caused more fluid overload without benefit (WATERFALL trial)."], ["f", "Charcot's triad", "Fever, jaundice, right upper quadrant pain = ascending cholangitis. Reynolds' pentad adds hypotension and confusion: urgent biliary drainage."]]}]}, {"id": "ne", "code": "NE", "name": "Neurology", "sub": "Stroke, seizures, headache, cord compression", "src": "ESO stroke guidelines, ILAE, NICE", "topics": [{"id": "neuro", "name": "Neuro emergencies", "items": [["c", "IV thrombolysis for ischaemic stroke: within [4.5 hours] of onset.", "6 hours|24 hours|1 hour", "Beyond that only with advanced imaging selection. Onset = last seen well."], ["q", "Mechanical thrombectomy for ischaemic stroke?", "Large-vessel occlusion, up to 24 h in selected patients", "Only within 1 hour|Any lacunar stroke|Only if thrombolysis failed", "Time is brain: CT/CTA immediately."], ["c", "Before thrombolysis, BP must be below [185/110] mmHg.", "220/120|140/90|160/100", "Then keep below 180/105 for 24 hours."], ["c", "Status epilepticus: seizure lasting ≥ [5] minutes, or repeated seizures without recovery.", "30|1|15", "Treat early: the longer it lasts, the harder it is to stop."], ["q", "Status epilepticus first-line?", "Benzodiazepine: IV lorazepam 4 mg, or IM/buccal/intranasal midazolam 10 mg", "IV phenytoin|Propofol|Carbamazepine", "Repeat once. Second line: levetiracetam, valproate or (fos)phenytoin IV."], ["f", "Headache red flags (SNOOP)", "Systemic symptoms/fever · Neurological deficit · Onset sudden (thunderclap) · Older age, new headache >50 · Pattern change, positional, Valsalva · Papilloedema · Pregnancy · Immunosuppression"], ["q", "Thunderclap headache: work-up?", "Non-contrast CT head; if negative and more than 6 h, LP for xanthochromia at least 12 h after onset", "MRI next week|Analgesia and discharge|EEG", "Also consider CTA for reversible vasoconstriction, dissection."], ["q", "Suspected metastatic spinal cord compression?", "Urgent MRI whole spine + dexamethasone 16 mg", "Plain X-ray|Analgesia and review in clinic|CT head", "Back pain + neurological symptoms in cancer = emergency."], ["q", "Facial weakness sparing the forehead suggests…", "An upper motor neuron (central) lesion, e.g. stroke", "Bell's palsy|Ramsay Hunt syndrome|Parotid tumour", "The forehead has bilateral cortical supply."]]}]}, {"id": "he", "code": "HE", "name": "Haematology & anticoagulation", "sub": "Reversal, anaemia, transfusion", "src": "ESC, BSH, ESAIC bleeding guidelines", "topics": [{"id": "coag", "name": "Anticoagulation & reversal", "items": [["q", "Warfarin with major bleeding?", "Stop warfarin; give 4-factor PCC plus IV vitamin K 5–10 mg", "FFP only|Protamine|Platelet transfusion", "PCC works in minutes; vitamin K sustains reversal."], ["q", "Dabigatran reversal?", "Idarucizumab", "Andexanet alfa|Vitamin K|Protamine", "Dabigatran is also dialysable."], ["q", "Apixaban or rivaroxaban reversal?", "Andexanet alfa (or 4-factor PCC if unavailable)", "Idarucizumab|Vitamin K|Protamine", "Check timing of last dose and renal function."], ["q", "Unfractionated heparin reversal?", "Protamine sulfate", "Vitamin K|Idarucizumab|Tranexamic acid", "Only partially reverses LMWH."], ["c", "Warfarin target INR for most indications (AF, VTE): [2.0–3.0|2-3].", "1.0–1.5|3.5–4.5|1.5–2.0", "Higher (2.5–3.5) for some mechanical valves."], ["q", "Mechanical heart valve: anticoagulant?", "Warfarin (vitamin K antagonist)", "Apixaban|Dabigatran|Aspirin alone", "DOACs are contraindicated with mechanical valves."], ["q", "Suspected heparin-induced thrombocytopenia?", "Stop all heparin and start a non-heparin anticoagulant (e.g. argatroban)", "Give platelets|Switch UFH to LMWH|Stop all anticoagulation", "Use the 4Ts score; thrombosis risk is high, not bleeding."]]}, {"id": "blood", "name": "Anaemia & transfusion", "items": [["q", "Microcytic anaemia with low ferritin in a 60-year-old man?", "Iron deficiency — investigate for GI blood loss", "Thalassaemia trait|Anaemia of chronic disease|Normal ageing", "Bidirectional endoscopy unless another cause is clear."], ["q", "Macrocytic anaemia with neurological signs?", "Vitamin B12 deficiency — replace B12 before folate", "Folate deficiency — give folate|Alcohol only|Hypothyroidism", "Folate alone can worsen subacute combined degeneration."], ["c", "One unit of red cells raises adult Hb by about [1] g/dL.", "3|0.2|5", "Transfuse one unit at a time and reassess in stable patients."], ["q", "Suspected acute haemolytic transfusion reaction?", "Stop the transfusion, keep IV access, check patient and unit ID, supportive care", "Slow the rate and continue|Give antihistamine and continue|Flush with 5% glucose", "Usually ABO incompatibility from a wrong-patient error."], ["q", "Neutropenic sepsis: definition and action?", "Neutrophils <0.5 × 10⁹/L with fever ≥38 °C — IV antibiotics (e.g. piperacillin–tazobactam) within 1 hour", "Wait for cultures|Oral antibiotics after 24 h|G-CSF alone", "Treat on suspicion in any unwell patient after chemotherapy."]]}]}, {"id": "ph", "code": "PH", "name": "Pharmacology & prescribing safety", "sub": "Antidotes, interactions, high-risk drugs", "src": "National formularies, EMA safety communications", "topics": [{"id": "tox", "name": "Antidotes & poisoning", "items": [["c", "Paracetamol overdose antidote: [N-acetylcysteine|nac|acetylcysteine].", "flumazenil|naloxone|fomepizole", "Start based on timed level and nomogram, or immediately if staggered/unknown timing or level unavailable within 8 h."], ["q", "Flumazenil for benzodiazepine overdose: main risk?", "Seizures, especially in chronic users or mixed overdoses", "Hypoglycaemia|Bradycardia|Renal failure", "Supportive care is usually safer."], ["q", "Beta-blocker overdose: specific treatments?", "Glucagon and high-dose insulin euglycaemia therapy", "Naloxone|Flumazenil|Digoxin Fab", "Plus atropine, vasopressors, pacing."], ["q", "Digoxin toxicity antidote?", "Digoxin-specific antibody (Fab) fragments", "Calcium chloride|Protamine|Glucagon", "Toxicity is worse with hypokalaemia and renal impairment."], ["q", "Serotonin syndrome vs neuroleptic malignant syndrome: serotonin syndrome has…", "Rapid onset (hours), clonus and hyperreflexia, agitation, diarrhoea", "Slow onset, lead-pipe rigidity, bradyreflexia|Hypothermia|Bradycardia and miosis", "NMS: days, rigidity, high CK, after antipsychotics."], ["q", "Methanol or ethylene glycol poisoning antidote?", "Fomepizole (or ethanol), plus haemodialysis if severe", "N-acetylcysteine|Naloxone|Deferoxamine", "Clue: high anion gap acidosis with a high osmolar gap."]]}, {"id": "rx", "name": "Safe prescribing", "items": [["q", "Methotrexate: the classic fatal error?", "A weekly dose taken daily", "Taking it with food|Missing one dose|Taking it in the evening", "Rescue with folinic acid. Write the day of the week on the prescription."], ["f", "Sick-day rules: drugs to pause in acute illness / AKI (SADMANS)", "Sulfonylureas · ACE inhibitors · Diuretics · Metformin · ARBs · NSAIDs · SGLT2 inhibitors"], ["q", "Clarithromycin with simvastatin?", "Risk of rhabdomyolysis (CYP3A4 inhibition) — pause the statin", "Statin becomes ineffective|Hypoglycaemia|No interaction", "Same with itraconazole, ritonavir, grapefruit."], ["q", "Which drugs raise the INR on warfarin?", "Macrolides, fluconazole, metronidazole, amiodarone", "Rifampicin|Carbamazepine|St John's wort", "Enzyme inducers (rifampicin, carbamazepine) lower the INR."], ["q", "Lithium levels rise with…", "NSAIDs, ACE inhibitors/ARBs, thiazides, dehydration", "Caffeine|Paracetamol|Beta-blockers", "Toxicity: coarse tremor, ataxia, confusion, vomiting."], ["q", "Potency of oral oxycodone compared with oral morphine?", "About 1.5–2 times as potent", "Equal|10 times as potent|Half as potent", "Always use a conversion table and reduce for incomplete cross-tolerance."], ["f", "Safe-prescribing checks", "Right patient, drug, dose, route, time · Allergies and type of reaction · Renal and liver function · Interactions · Pregnancy/breastfeeding · Write 'units' and 'micrograms' in full"]]}]}, {"id": "lb", "code": "LB", "name": "Normal lab values", "sub": "Adult reference ranges (vary slightly by lab)", "src": "Typical adult reference intervals", "topics": [{"id": "labs", "name": "Reference ranges", "items": [["c", "Sodium: [135–145] mmol/L.", "125–135|145–155|3.5–5.0", ""], ["c", "Potassium: [3.5–5.0|3.5-5] mmol/L.", "2.5–3.5|5.0–6.5|135–145", ""], ["c", "Haemoglobin, adult woman: [12–16] g/dL.", "9–11|14–18|17–20", "Adult man about 13–17 g/dL."], ["c", "Platelets: [150–400] × 10⁹/L.", "50–150|400–800|4–11", ""], ["c", "White cell count: [4–11] × 10⁹/L.", "1–4|11–20|150–400", ""], ["c", "Corrected calcium: [2.2–2.6] mmol/L.", "1.8–2.1|2.7–3.0|0.7–1.0", "About 8.5–10.5 mg/dL."], ["c", "Magnesium: [0.7–1.0] mmol/L.", "0.3–0.5|1.5–2.5|2.2–2.6", ""], ["c", "Bicarbonate: [22–26] mmol/L.", "15–18|28–35|8–12", ""], ["c", "Arterial pH: [7.35–7.45].", "7.25–7.35|7.45–7.55|7.0–7.2", ""], ["c", "PaCO₂: [4.7–6.0] kPa (35–45 mmHg).", "2.5–4.0|6.5–8.0|10–13", ""], ["c", "PaO₂ on room air: [10.5–13.5] kPa (80–100 mmHg).", "6–8|8–10|15–20", "Falls with age; on oxygen, judge by the A–a gradient or P/F ratio."], ["c", "Lactate: below [2] mmol/L.", "4|0.5|10", "≥4 in sepsis marks high risk."], ["c", "Albumin: [35–50] g/L.", "20–30|55–70|3.5–5.0", ""], ["c", "TSH: [0.4–4.0] mU/L.", "4–10|0.01–0.1|10–20", ""], ["c", "Fasting glucose, normal: [70–99] mg/dL (3.9–5.5 mmol/L).", "100–125|126–150|40–60", "100–125 mg/dL = impaired fasting glucose."], ["c", "In adults, ferritin below [30] µg/L confirms iron deficiency.", "100|300|5", "Ferritin is an acute-phase protein: a normal value can hide deficiency in inflammation."]]}]}, {"id": "pe", "code": "PE", "name": "Paediatrics", "sub": "Vital signs, resuscitation, common emergencies", "src": "ERC paediatric life support, APLS, NICE", "topics": [{"id": "paeds", "name": "Paediatric essentials", "items": [["f", "Approximate normal heart and breathing rates by age", "Infant: HR 110–160, RR 30–40 · 1–2 y: HR 100–150, RR 25–35 · 2–5 y: HR 95–140, RR 25–30 · 5–12 y: HR 80–120, RR 20–25 · >12 y: HR 60–100, RR 15–20"], ["c", "Paediatric fluid bolus: [10 mL/kg] crystalloid, then reassess.", "20 mL/kg|50 mL/kg|2 mL/kg", "Smaller boluses with repeated reassessment are now standard (ERC/APLS)."], ["c", "Paediatric defibrillation: [4 J/kg].", "2 J/kg|10 J/kg|1 J/kg", "Maximum 120–150 J (ERC)."], ["c", "Paediatric cardiac arrest: adrenaline [10 micrograms/kg] IV/IO.", "1 mg|100 micrograms/kg|1 microgram/kg", "Max 1 mg. That is 0.1 mL/kg of 1:10,000 (100 micrograms/mL)."], ["c", "Paediatric CPR (healthcare providers): 15 compressions to [2] breaths, after 5 initial rescue breaths.", "1|5|3", ""], ["c", "Hypoglycaemia in a child: [2 mL/kg] of 10% glucose IV.", "5 mL/kg|10 mL/kg|0.5 mL/kg", "Recheck glucose; avoid concentrated glucose in children."], ["q", "Fever with a non-blanching rash in a child?", "Treat as meningococcal sepsis: IV/IM ceftriaxone (or benzylpenicillin) at once", "Viral rash — reassure|Oral amoxicillin|Wait for blood results", "Do not delay antibiotics for investigations."], ["q", "Croup: treatment?", "Single dose oral dexamethasone 0.15 mg/kg; nebulised adrenaline if severe", "Salbutamol nebuliser|Antibiotics|Chest physiotherapy", "Keep the child calm; do not examine the throat if epiglottitis is possible."], ["q", "Bronchiolitis: treatment?", "Supportive: oxygen if saturation is low, feeding support, nasal suction", "Salbutamol routinely|Oral steroids|Antibiotics", "No benefit from routine bronchodilators or steroids."], ["q", "Kawasaki disease: treatment?", "IV immunoglobulin plus aspirin", "Penicillin|Steroids alone|Watchful waiting", "Echocardiography for coronary aneurysms."], ["q", "Maintenance fluids (Holliday–Segar)?", "4 mL/kg/h for the first 10 kg, 2 for the next 10, 1 for each kg above", "10 mL/kg/h for all|100 mL/h for everyone|1 mL/kg/h flat", "Use isotonic fluids and often restrict to about 70–80% in sick children."]]}]}, {"id": "ob", "code": "OB", "name": "Obstetrics & gynaecology", "sub": "Pre-eclampsia, PPH, ectopic, prescribing in pregnancy", "src": "FIGO, ISSHP, WHO, ESHRE", "topics": [{"id": "obs", "name": "Obstetric essentials", "items": [["q", "Pre-eclampsia is…", "New hypertension ≥140/90 after 20 weeks with proteinuria or maternal organ / uteroplacental dysfunction", "Any BP over 160 in pregnancy|Proteinuria alone|Hypertension before 20 weeks", "Can present up to 6 weeks postpartum."], ["q", "Eclamptic seizure: drug of choice?", "Magnesium sulfate (4 g IV loading dose, then 1 g/h)", "Diazepam|Phenytoin|Levetiracetam", "Also control severe hypertension and plan delivery."], ["q", "Magnesium toxicity: early sign and antidote?", "Loss of patellar reflexes; give calcium gluconate", "Tachycardia; give naloxone|Hyperreflexia; give more magnesium|Rash; give antihistamine", "Then respiratory depression and cardiac arrest. Monitor reflexes, RR, urine output."], ["q", "Postpartum haemorrhage is…", "Blood loss ≥500 mL after birth (≥1000 mL is major)", "≥100 mL|≥2000 mL only|Any bleeding after 24 h", "Underestimation is common: weigh pads, watch the vital signs."], ["f", "The 4 Ts of PPH", "Tone (uterine atony, most common) · Trauma · Tissue (retained placenta) · Thrombin (coagulopathy)"], ["c", "PPH: tranexamic acid [1 g] IV within 3 hours of birth.", "100 mg|5 g|10 mg", "With oxytocin (first-line uterotonic) and uterine massage."], ["q", "Positive pregnancy test, abdominal pain, haemodynamically unstable?", "Ruptured ectopic pregnancy: resuscitate and take to theatre", "Miscarriage: discharge with analgesia|Repeat hCG in 48 h|Methotrexate", "Always do a pregnancy test in women of reproductive age with abdominal pain."], ["q", "Rh-negative mother after a sensitising event?", "Anti-D immunoglobulin within 72 hours", "Nothing unless baby is Rh-negative|Rh-positive blood|Vitamin K", "Kleihauer test to size the dose after 20 weeks."], ["q", "Analgesia in pregnancy?", "Paracetamol; avoid NSAIDs, especially from 20 weeks", "Ibuprofen is preferred|Codeine first-line|Aspirin 1 g as needed", "NSAIDs: oligohydramnios and premature closure of the ductus arteriosus."], ["c", "Folic acid before conception, standard risk: [400 micrograms] daily until 12 weeks.", "5 mg|40 micrograms|4 g", "5 mg for high risk: previous neural tube defect, antiepileptics, diabetes, obesity (varies by country)."]]}]}, {"id": "ps", "code": "PS", "name": "Psychiatry", "sub": "Risk, lithium, NMS, alcohol", "src": "NICE, WHO mhGAP", "topics": [{"id": "psych", "name": "Psychiatric essentials", "items": [["q", "Assessing suicide risk: should you ask directly about suicidal thoughts?", "Yes — asking directly does not increase risk", "No — it may plant the idea|Only if the patient raises it|Only psychiatrists should ask", "Ask about thoughts, plans, means, protective factors, and make a safety plan."], ["c", "Lithium maintenance level: [0.4–1.0] mmol/L, sampled 12 h after the dose.", "1.5–2.0|0.1–0.3|2.0–3.0", "Monitor levels, renal and thyroid function, calcium."], ["q", "Neuroleptic malignant syndrome?", "Fever, lead-pipe rigidity, altered consciousness, autonomic instability, high CK — stop the antipsychotic", "Clonus and diarrhoea after SSRIs|Hypothermia and hypoglycaemia|Isolated tremor", "Supportive care, cooling, consider dantrolene or bromocriptine."], ["q", "Clozapine: serious adverse effect needing blood monitoring?", "Agranulocytosis (neutropenia)", "Hyperkalaemia|Thrombocytosis|Hypercalcaemia", "Also myocarditis, constipation (can be fatal), seizures."], ["q", "Alcohol withdrawal or dependence: give before glucose?", "Parenteral thiamine", "Folic acid|Naloxone|Vitamin K", "Prevents Wernicke's encephalopathy."], ["f", "Wernicke's encephalopathy", "Confusion · Ophthalmoplegia / nystagmus · Ataxia. The full triad is often missing: treat on suspicion with high-dose IV thiamine."], ["q", "First-line treatment for alcohol withdrawal?", "Benzodiazepines (e.g. chlordiazepoxide; lorazepam/oxazepam in liver failure)", "Haloperidol alone|Clonidine alone|Phenytoin", "Use a symptom-triggered scale (CIWA-Ar)."], ["q", "Delirium differs from dementia by…", "Acute onset, fluctuating course, inattention", "Slow progression|Normal attention|Memory loss only", "Find the cause: infection, drugs, retention, constipation, pain, metabolic."]]}]}, {"id": "su", "code": "SU", "name": "Surgery & trauma", "sub": "Primary survey, burns, acute abdomen", "src": "ATLS, CRASH-2, ESA", "topics": [{"id": "trauma", "name": "Trauma & surgical emergencies", "items": [["f", "Trauma primary survey", "<C> catastrophic haemorrhage · Airway with cervical spine protection · Breathing · Circulation with haemorrhage control · Disability · Exposure / environment"], ["c", "Major trauma bleeding: tranexamic acid [1 g] IV within 3 hours, then 1 g over 8 hours.", "100 mg|5 g|10 mg", "Given after 3 hours it may increase death from bleeding (CRASH-2)."], ["q", "The lethal triad of trauma?", "Hypothermia, acidosis, coagulopathy", "Hypoxia, hypotension, hypoglycaemia|Fever, tachycardia, leucocytosis|Pain, pallor, pulselessness", "Damage-control resuscitation targets all three."], ["q", "Parkland formula for burns?", "4 mL × kg × %TBSA of crystalloid in 24 h, half in the first 8 h from the time of burn", "2 mL × kg in the first hour|10 mL/kg bolus only|4 mL × %TBSA in total", "Titrate to urine output 0.5 mL/kg/h in adults. Superficial (erythema-only) burns are not counted."], ["c", "Rule of nines: one whole arm = [9]% of body surface.", "18|4.5|1", "Each leg 18%, front and back of trunk 18% each, head 9%, perineum 1%."], ["q", "Early sign of compartment syndrome?", "Pain out of proportion and pain on passive stretch", "Absent pulse|Paralysis|Pale cold limb", "Pulses are often still present. Emergency fasciotomy."], ["q", "Small bowel obstruction: initial management?", "Nil by mouth, NG tube, IV fluids, analgesia, CT ('drip and suck')", "Laxatives|Immediate colonoscopy|Discharge with diet advice", "Signs of strangulation (fever, peritonism, raised lactate) need urgent surgery."], ["q", "Elective anaesthesia fasting times in adults?", "Solids 6 h, clear fluids 2 h", "Solids 12 h, fluids 6 h|Nothing after midnight|Solids 2 h, fluids 30 min", "Excessive fasting causes dehydration and discomfort."], ["q", "Suspected ruptured abdominal aortic aneurysm?", "Permissive hypotension and immediate vascular surgery", "2 L fluid bolus and CT next day|Thrombolysis|Observation", "Triad: pain, hypotension, pulsatile mass — but often only back or flank pain."]]}]}]};</script>
+<script>
+/* Rounds — spaced-repetition medical review for newly graduated doctors */
+{
+'use strict';
+const $app = document.getElementById('app');
+const CL = (window.claude && typeof window.claude.use === 'function') ? window.claude : null;
+const use = name => CL ? CL.use(name).catch(() => null) : Promise.resolve(null);
+
+/* ---------- utils ---------- */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const now = () => Date.now();
+const MIN = 60e3, H = 60 * MIN, DAY = 24 * H;
+const dstr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const today = () => dstr(now()), yesterday = () => dstr(now() - DAY);
+function hash(s){ let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function on(sel, fn, root){ const el = (root || $app).querySelector(sel); if (el) el.onclick = fn; }
+function parseJSON(t){ try { const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(t.slice(a, b + 1)); } catch(e){ return null; } }
+
+/* ---------- state & sync ---------- */
+const KEY = 'rounds_v1';
+const fresh = () => ({srs:{}, focus:[], goal:30, per:8, streak:{d:'', n:0}, todayN:0, todayD:'', best:{rapid:0}, custom:[], exams:[], answered:0, updatedAt:0});
+let S = fresh();
+try { const l = JSON.parse(localStorage.getItem(KEY)); if (l && l.srs) S = Object.assign(fresh(), l); } catch(e){}
+let DOC = null, writing = false, dirty = false, saveTimer = null, syncNote = CL ? '' : 'Progress is saved on this phone. Use Settings → Backup to move it to another device.';
+function save(){
+  S.updatedAt = now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1500);
+}
+async function flush(){
+  if (!DOC || writing || !dirty) return;
+  writing = true; dirty = false;
+  try { await DOC.set({s: JSON.stringify(S), updatedAt: S.updatedAt}); syncNote = 'Progress saved to your account.'; }
+  catch(e){ if (e && e.code === 'invalid_argument'){ DOC = null; syncNote = 'Saving on this device only.'; } else dirty = true; }
+  writing = false; if (dirty) saveTimer = setTimeout(flush, 3000);
+}
+(async () => {
+  const [db, user] = await Promise.all([use('db'), use('user')]);
+  if (!db || !user){ if (CL) syncNote = 'Saving on this device only.'; return; }
+  let id = null; try { id = await user.id(); } catch(e){}
+  if (!id){ syncNote = 'Saving on this device only.'; return; }
+  const ref = db.doc('data/users/' + id + '/state');
+  const timer = new Promise(r => setTimeout(() => r('timeout'), 10000));
+  try {
+    const snap = await Promise.race([ref.get(), timer]);
+    if (snap === 'timeout'){ syncNote = 'Cloud save not reachable yet — saving on this device.'; return; }
+    DOC = ref;
+    const d = snap.exists ? snap.data() : null;
+    if (d && d.s && (d.updatedAt || 0) > (S.updatedAt || 0)){
+      S = Object.assign(fresh(), JSON.parse(d.s));
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+      registerCustom();
+      if (screen === 'home') home();
+    } else if (S.updatedAt){ dirty = true; flush(); }
+    syncNote = 'Progress syncs to your account across devices.';
+  } catch(e){ syncNote = 'Saving on this device only.'; }
+})();
+
+/* ---------- data ---------- */
+let D, FIELDS = [], ITEMS = {}, TOPICS = [];
+function prep(data){
+  D = data;
+  FIELDS = data.fields.map(f => Object.assign({}, f, {keys: []}));
+  FIELDS.forEach(f => {
+    f.topics = f.topics.map(t => Object.assign({}, t, {fid: f.id, keys: []}));
+    f.topics.forEach(t => {
+      TOPICS.push(t);
+      t.items.forEach(a => {
+        const text = a[1], k = 'I:' + f.id + '.' + t.id + '.' + hash(text);
+        let it;
+        if (a[0] === 'c'){
+          const m = text.match(/\[(.+?)\]/), ans = m[1].split('|');
+          it = {type:'c', raw:text, ans, alts:a[2].split('|'), x:a[3] || ''};
+          it.full = text.replace(/\[(.+?)\]/, ans[0]);
+        } else if (a[0] === 'q') it = {type:'q', q:text, a:a[2], d:a[3].split('|'), x:a[4] || ''};
+        else it = {type:'f', front:text, back:a[2]};
+        Object.assign(it, {k, fid:f.id, tid:t.id});
+        ITEMS[k] = it; t.keys.push(k); f.keys.push(k);
+      });
+    });
+  });
+  registerCustom();
+  Object.keys(S.srs).forEach(k => { if (!ITEMS[k]) delete S.srs[k]; });
+  S.focus = (S.focus || []).filter(id => FIELDS.some(f => f.id === id));
+}
+function registerCustom(){
+  let f = FIELDS.find(x => x.id === 'ai');
+  if (!S.custom.length){ return; }
+  if (!f){ f = {id:'ai', code:'AI', name:'My AI-generated cards', sub:'Questions you saved from "Quiz me"', src:'Generated by AI — double-check against guidelines', topics:[], keys:[]}; FIELDS.push(f); }
+  f.topics = []; f.keys = [];
+  const by = {};
+  S.custom.forEach(c => {
+    const tid = 'ai-' + hash(c.topic || 'Custom');
+    if (!by[tid]){ by[tid] = {id:tid, fid:'ai', name:c.topic || 'Custom', keys:[]}; f.topics.push(by[tid]); }
+    const k = 'X:' + c.id;
+    ITEMS[k] = {type:'q', q:c.q, a:c.a, d:c.d, x:c.x || '', k, fid:'ai', tid};
+    by[tid].keys.push(k); f.keys.push(k);
+  });
+}
+const fieldOf = id => FIELDS.find(f => f.id === id);
+const topicOf = (fid, tid) => { const f = fieldOf(fid); return f && f.topics.find(t => t.id === tid); };
+const focusIds = () => S.focus.length ? S.focus.concat(S.custom.length ? ['ai'] : []) : FIELDS.map(f => f.id);
+const inFocus = k => focusIds().includes(ITEMS[k].fid);
+
+/* ---------- spaced repetition ---------- */
+const INT = [0, 3*MIN, 20*MIN, 8*H, DAY, 3*DAY, 7*DAY, 16*DAY, 35*DAY, 80*DAY, 180*DAY];
+const MASTER = 5;
+function setNew(k, ok){ S.srs[k] = {lv: ok ? 4 : 1, due: now() + (ok ? INT[4] : INT[1]), ok: ok ? 1 : 0, bad: ok ? 0 : 1}; }
+function grade(k, ok, cap){
+  const it = S.srs[k]; if (!it) return setNew(k, ok);
+  if (ok && cap && it.lv >= cap){ it.ok++; return; }
+  if (ok){ it.lv = Math.min(it.lv + 1, INT.length - 1); it.ok++; it.due = now() + INT[it.lv] * (0.9 + Math.random() * 0.2); }
+  else { it.lv = Math.max(1, it.lv - 2); it.bad++; it.due = now() + INT[1]; }
+}
+const dueKeys = () => { const t = now(); return Object.keys(S.srs).filter(k => ITEMS[k] && inFocus(k) && S.srs[k].due <= t).sort((a, b) => S.srs[a].due - S.srs[b].due); };
+const dueIn = keys => { const t = now(); return keys.filter(k => S.srs[k] && S.srs[k].due <= t).length; };
+const mastery = keys => keys.filter(k => S.srs[k] && S.srs[k].lv >= MASTER).length / Math.max(1, keys.length);
+const seen = keys => keys.filter(k => S.srs[k]).length;
+function bumpDay(){
+  const d = today();
+  if (S.streak.d !== d){ S.streak.n = S.streak.d === yesterday() ? S.streak.n + 1 : 1; S.streak.d = d; }
+  if (S.todayD !== d){ S.todayD = d; S.todayN = 0; }
+}
+const streakShown = () => (S.streak.d === today() || S.streak.d === yesterday()) ? S.streak.n : 0;
+const todayN = () => S.todayD === today() ? S.todayN : 0;
+function nextTopic(){
+  for (const id of focusIds()){ const f = fieldOf(id); if (!f) continue; for (const t of f.topics) if (t.keys.some(k => !S.srs[k])) return t; }
+  return null;
+}
+
+/* ---------- questions ---------- */
+function qFor(k, mode){
+  const it = ITEMS[k]; if (!it) return null;
+  const lv = S.srs[k] ? S.srs[k].lv : 0;
+  if (it.type === 'q') return {t:'mcq', it, key:k, opts: shuffle([it.a, ...it.d])};
+  if (it.type === 'f') return mode === 'mc' ? null : {t:'flash', it, key:k};
+  if (mode === 'mc' || lv <= 3) return {t:'clozeMC', it, key:k, opts: shuffle([it.ans[0], ...it.alts])};
+  return {t:'clozeType', it, key:k};
+}
+function reviewMix(exclude, n){
+  const t = now(), ks = Object.keys(S.srs).filter(k => ITEMS[k] && inFocus(k) && !exclude.includes(k));
+  const due = shuffle(ks.filter(k => S.srs[k].due <= t));
+  const weak = shuffle(ks.filter(k => S.srs[k].due > t).sort((a, b) => S.srs[a].lv - S.srs[b].lv).slice(0, 10));
+  return [...due, ...weak].slice(0, n).map(k => qFor(k)).filter(Boolean);
+}
+function interleave(main, extra){
+  const out = main.slice(), gap = Math.max(2, Math.floor(main.length / (extra.length + 1)));
+  extra.forEach((e, i) => out.splice(Math.min(out.length, (i + 1) * gap + i), 0, e));
+  return out;
+}
+
+/* ---------- sessions ---------- */
+function learn(t){
+  t = t || nextTopic();
+  if (!t) return review();
+  const fresh = t.keys.filter(k => !S.srs[k]).slice(0, S.per);
+  const qs = fresh.map(k => { const q = qFor(k); q.isNew = true; return q; });
+  runSession({title:t.name, steps: interleave(shuffle(qs), reviewMix(fresh, 4)), onDone: res => {
+    const left = t.keys.filter(k => !S.srs[k]).length;
+    finish(res, left ? '“' + t.name + '”: ' + left + ' cards still new. Next session continues here.' : '“' + t.name + '” fully covered. It will come back in spaced reviews.');
+  }});
+}
+function review(){
+  const ks = dueKeys().slice(0, 20);
+  if (!ks.length) return practise();
+  runSession({title:'Review', steps: shuffle(ks).map(k => qFor(k)).filter(Boolean), onDone: res => finish(res, dueKeys().length ? dueKeys().length + ' more due — another round keeps them fresh.' : 'All reviews done for now.')});
+}
+function practise(fid, tid){
+  let pool = Object.keys(S.srs).filter(k => ITEMS[k]);
+  if (tid) pool = pool.filter(k => ITEMS[k].tid === tid); else if (fid) pool = pool.filter(k => ITEMS[k].fid === fid); else pool = pool.filter(inFocus);
+  const ks = pool.sort((a, b) => (S.srs[a].lv - S.srs[b].lv) || (S.srs[b].bad - S.srs[a].bad) || (Math.random() - .5)).slice(0, 12);
+  if (!ks.length){ const t = tid ? topicOf(fid, tid) : null; return t ? learn(t) : home(); }
+  runSession({title:'Weak spots', cap: MASTER, steps: shuffle(ks).map(k => qFor(k)).filter(Boolean), onDone: res => finish(res, 'Weakest cards drilled.')});
+}
+function exam(){
+  const pool = shuffle(Object.keys(ITEMS).filter(k => inFocus(k) && ITEMS[k].type !== 'f')).slice(0, 20);
+  const steps = pool.map(k => { const q = qFor(k, 'mc'); q.noRetry = true; q.isNew = !S.srs[k]; return q; });
+  runSession({title:'Mock exam', exam:true, steps, onDone: res => {
+    const acc = Math.round(res.ok / Math.max(1, res.ok + res.bad) * 100);
+    S.exams.push({d: today(), acc, n: res.ok + res.bad}); S.exams = S.exams.slice(-20); save();
+    finish(res, 'Mock exam: ' + res.ok + ' of ' + (res.ok + res.bad) + ' correct.', res.missed);
+  }});
+}
+
+/* ---------- app shell ---------- */
+function syncViewport(){
+  const v = window.visualViewport, h = v ? v.height : window.innerHeight, t = v ? v.offsetTop : 0;
+  document.documentElement.style.setProperty('--vvh', h + 'px');
+  document.documentElement.style.setProperty('--vvt', t + 'px');
+}
+if (window.visualViewport){ visualViewport.addEventListener('resize', syncViewport); visualViewport.addEventListener('scroll', syncViewport); }
+window.addEventListener('resize', syncViewport); syncViewport();
+const shell = v => { document.body.classList.toggle('in-session', !!v); if (!v) window.scrollTo(0, 0); };
+
+let screen = 'home', session = null, rapidT = null;
+function runSession(o){
+  clearInterval(rapidT);
+  screen = 'session';
+  session = Object.assign({i:0, ok:0, bad:0, graded:{}, retried:{}, missed:[]}, o);
+  if (!session.steps.length) return home();
+  bumpDay(); save(); render();
+}
+function tagOf(it){ const f = fieldOf(it.fid), t = topicOf(it.fid, it.tid); return '<span class="tag">' + esc(f ? f.code : '') + ' · ' + esc(t ? t.name : '') + '</span>'; }
+function render(){
+  const s = session; if (!s) return;
+  if (s.i >= s.steps.length){ save(); return s.onDone({ok:s.ok, bad:s.bad, missed:s.missed}); }
+  const st = s.steps[s.i];
+  const pct = s.i / s.steps.length * 100, prev = s.pct == null ? pct : s.pct; s.pct = pct;
+  shell(true);
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Close">✕</button><div class="bar"><i id="pbar" style="width:' + prev + '%"></i></div><span class="chip">' + (s.i + 1) + '/' + s.steps.length + '</span></div><div id="q"></div><div class="dock" id="dock"></div>' +
+    '<div class="fb" id="fb" role="status"><div class="in"><h3 id="fbh"></h3><div id="fbp" class="fbp"></div><button class="link override" id="ovr" hidden>I was right — count it as correct</button><button class="btn navy" id="fbn">Continue</button></div></div>';
+  on('#quit', () => { session = null; home(); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById('pbar'); if (b) b.style.width = pct + '%'; }));
+  const qel = document.getElementById('q');
+  R[st.t](qel, st, (ok, msg, opt) => answered(st, ok, msg, opt || {}));
+  const dock = document.getElementById('dock');
+  qel.querySelectorAll('.todock').forEach(b => dock.appendChild(b));
+  qel.scrollTop = 0;
+}
+function commit(st, ok){
+  const s = session;
+  if (st.key && !(st.key in s.graded)){
+    s.graded[st.key] = ok;
+    if (st.quiz){ if (!ok) s.missed.push(st.key); }
+    else if (st.isNew && !S.srs[st.key]) setNew(st.key, ok); else grade(st.key, ok, s.cap);
+    if (!ok && !st.quiz) s.missed.push(st.key);
+  }
+  if (ok) s.ok++; else {
+    s.bad++;
+    const rk = st.key + st.t;
+    if (!st.noRetry && !s.retried[rk]){ s.retried[rk] = 1; const c = Object.assign({}, st, {isNew:false}); if (c.opts) c.opts = shuffle(c.opts); if (c.t === 'clozeType') c.t = 'clozeMC', c.opts = shuffle([c.it.ans[0], ...c.it.alts]); s.steps.splice(Math.min(s.i + 3, s.steps.length), 0, c); }
+  }
+  bumpDay(); S.todayN++; S.answered = (S.answered || 0) + 1; save();
+}
+function answered(st, ok, msg, opt){
+  if (opt.silent){ commit(st, ok); session.i++; return render(); }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const dk = document.getElementById('dock'); if (dk) dk.style.display = 'none';
+  const fb = document.getElementById('fb'), h = document.getElementById('fbh'), ovr = document.getElementById('ovr');
+  let final = ok;
+  const paint = () => {
+    fb.className = 'fb show ' + (final ? 'ok' : 'bad');
+    h.dataset.icon = final ? '✓' : '✕';
+    h.textContent = final ? (opt.soft ? 'Counted as correct' : pick(['Correct', 'Exactly', 'Spot on', 'Right'])) : 'Not quite';
+  };
+  paint();
+  document.getElementById('fbp').innerHTML = msg || '';
+  ovr.hidden = !(opt.override && !ok);
+  ovr.onclick = () => { final = true; opt.soft = true; ovr.hidden = true; paint(); };
+  const n = document.getElementById('fbn');
+  n.onclick = () => { commit(st, final); session.i++; render(); };
+  setTimeout(() => { try { n.focus({preventScroll:true}); } catch(e){} syncViewport(); }, 60);
+}
+const next = () => { session.i++; render(); };
+function wireOpts(root, items, correct, cb){
+  const bs = root.querySelectorAll('.opt');
+  bs.forEach(b => b.onclick = () => {
+    const ok = items[+b.dataset.i] === correct;
+    bs.forEach(o => { o.disabled = true; if (items[+o.dataset.i] === correct) o.classList.add('ok'); });
+    if (!ok) b.classList.add('bad');
+    cb(ok);
+  });
+}
+const optsHTML = items => '<div class="opts">' + items.map((x, i) => '<button class="opt" data-i="' + i + '">' + esc(x) + '</button>').join('') + '</div>';
+const gapped = it => esc(it.raw).replace(/\[(.+?)\]/, '<span class="gap">&nbsp;?&nbsp;</span>');
+const fullHTML = it => esc(it.raw).replace(/\[(.+?)\]/, '<b>' + esc(it.ans[0]) + '</b>');
+const xHTML = x => x ? '<span class="x2 muted">' + esc(x) + '</span>' : '';
+const nn = s => s.toLowerCase().replace(/[–—]/g, '-').replace(/µ/g, 'u').replace(/micrograms?/g, 'mcg').replace(/\s+/g, '').replace(/,/g, '.').replace(/[⁺⁻₂₃]/g, c => ({'⁺':'+','⁻':'-','₂':'2','₃':'3'}[c]));
+const core = s => /\d/.test(s) ? nn(s).replace(/[^0-9.\-\/:]/g, '') : '';
+function matches(given, answers){
+  const g = nn(given); if (!g) return false;
+  return answers.some(a => { const t = nn(a); return g === t || (core(given) && core(given) === core(a)) || (!/\d/.test(a) && t.length >= 4 && g.includes(t)); });
+}
+
+/* ---------- renderers ---------- */
+const R = {
+  mcq(q, st, cb){
+    const it = st.it;
+    q.innerHTML = tagOf(it) + '<div class="stem">' + esc(it.q) + '</div>' + optsHTML(st.opts);
+    wireOpts(q, st.opts, it.a, ok => cb(ok, (ok ? '' : 'Answer: <b>' + esc(it.a) + '</b>') + xHTML(it.x)));
+  },
+  clozeMC(q, st, cb){
+    const it = st.it;
+    q.innerHTML = tagOf(it) + '<div class="stem">' + gapped(it) + '</div>' + optsHTML(st.opts);
+    wireOpts(q, st.opts, it.ans[0], ok => cb(ok, fullHTML(it) + xHTML(it.x)));
+  },
+  clozeType(q, st, cb){
+    const it = st.it;
+    q.innerHTML = tagOf(it) + '<div class="stem">' + gapped(it) + '</div><p class="tiny muted">Type the missing value or term. Units and spacing are forgiven.</p>' +
+      '<input class="ans" id="ans" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Your answer">' +
+      '<button class="link" id="mc">Show options instead</button><button class="btn navy todock" id="chk">Check</button>';
+    const inp = q.querySelector('#ans');
+    inp.addEventListener('focus', () => setTimeout(() => inp.scrollIntoView({block:'center', behavior:'smooth'}), 300));
+    const go = () => { if (!inp.value.trim()) return; inp.disabled = true; const c = document.getElementById('chk'); if (c) c.style.display = 'none';
+      const ok = matches(inp.value, it.ans); cb(ok, (ok ? '' : 'You wrote: <i>' + esc(inp.value) + '</i><br>') + fullHTML(it) + xHTML(it.x), {override:true}); };
+    q.querySelector('#chk').onclick = go;
+    inp.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } };
+    on('#mc', () => { st.t = 'clozeMC'; st.opts = shuffle([it.ans[0], ...it.alts]); render(); }, q);
+    setTimeout(() => { try { inp.focus(); } catch(e){} }, 300);
+  },
+  flash(q, st, cb){
+    const it = st.it;
+    q.innerHTML = tagOf(it) + '<div class="flash"><div class="stem" style="margin:0">' + esc(it.front) + '</div><p class="tiny muted" id="hint">Recall it in your head, then reveal.</p><div class="back" id="back" hidden>' + esc(it.back) + '</div></div>' +
+      '<button class="btn navy todock" id="rev">Reveal</button>';
+    q.querySelector('#rev').onclick = () => {
+      q.querySelector('#back').hidden = false; q.querySelector('#hint').hidden = true;
+      const dock = document.getElementById('dock');
+      dock.innerHTML = '<div class="fbrow"><button class="btn ghost" id="miss">Missed it</button><button class="btn navy" id="knew">Knew it</button></div>';
+      on('#miss', () => cb(false, '', {silent:true}), dock); on('#knew', () => cb(true, '', {silent:true}), dock);
+    };
+  },
+};
+
+function finish(res, msg, missed){
+  shell(false); screen = 'done'; session = null;
+  const acc = res.ok + res.bad ? Math.round(res.ok / (res.ok + res.bad) * 100) : 100;
+  const miss = (missed || []).filter((k, i, a) => a.indexOf(k) === i).map(k => ITEMS[k]).filter(Boolean);
+  $app.innerHTML = '<div class="done-screen"><h1 style="font-size:40px;color:var(--navy)">' + (acc >= 90 ? 'Excellent' : acc >= 70 ? 'Well done' : 'Keep going') + '</h1><p class="muted">' + esc(msg) + '</p>' +
+    '<div class="stats"><div><b>' + acc + '%</b><span class="tiny muted">accuracy</span></div><div><b>' + todayN() + '</b><span class="tiny muted">answers today</span></div><div><b>' + streakShown() + '</b><span class="tiny muted">day streak</span></div></div>' +
+    (miss.length ? '<h3 style="text-align:left;margin:0 0 6px">To revisit</h3>' + miss.map(it => '<div class="miss small">' + (it.type === 'c' ? fullHTML(it) : '<b>' + esc(it.q || it.front) + '</b><br>' + esc(it.a || it.back)) + '</div>').join('') + '<p class="tiny muted">These come back sooner in your reviews.</p>' : '') +
+    '<button class="btn" id="h">Continue</button></div>';
+  on('#h', home);
+}
+
+/* ---------- rapid fire ---------- */
+function rapid(){
+  shell(true); screen = 'rapid'; session = null; clearInterval(rapidT);
+  const pool = shuffle(Object.keys(ITEMS).filter(k => inFocus(k) && ITEMS[k].type === 'c'));
+  if (pool.length < 4) return home();
+  let i = 0, score = 0, wrong = [], end = now() + 60e3, lock = false;
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Close">✕</button><div class="bar"><i id="tb" style="width:100%"></i></div><span class="timer" id="tm">60</span></div><div id="q"></div><div class="dock"><p class="tiny muted" style="text-align:center;margin:0">Score <b id="sc">0</b> · best ' + (S.best.rapid || 0) + '</p></div>';
+  on('#quit', () => { clearInterval(rapidT); home(); });
+  const qel = document.getElementById('q');
+  const show = () => {
+    const it = ITEMS[pool[i % pool.length]], opts = shuffle([it.ans[0], ...it.alts]);
+    qel.innerHTML = tagOf(it) + '<div class="stem">' + gapped(it) + '</div>' + optsHTML(opts);
+    lock = false;
+    wireOpts(qel, opts, it.ans[0], ok => {
+      if (lock) return; lock = true;
+      if (ok) score++; else wrong.push(it.k);
+      bumpDay(); S.todayN++; document.getElementById('sc').textContent = score;
+      setTimeout(() => { i++; if (screen === 'rapid' && now() < end) show(); }, ok ? 350 : 1100);
+    });
+  };
+  rapidT = setInterval(() => {
+    const left = Math.max(0, end - now()), sec = Math.ceil(left / 1000);
+    const tm = document.getElementById('tm'); if (!tm){ clearInterval(rapidT); return; }
+    tm.textContent = sec; tm.classList.toggle('low', sec <= 10);
+    document.getElementById('tb').style.width = left / 600 + '%';
+    if (!left){
+      clearInterval(rapidT);
+      const best = score > (S.best.rapid || 0); if (best) S.best.rapid = score;
+      wrong.forEach(k => { if (S.srs[k]) grade(k, false); else setNew(k, false); });
+      save(); finish({ok:score, bad:wrong.length}, 'Rapid fire: ' + score + ' correct in 60 seconds' + (best ? ' — new personal best!' : '.'), wrong);
+    }
+  }, 200);
+  bumpDay(); show();
+}
+
+/* ---------- ECG strip ---------- */
+function ecgPoints(w, h, beats){
+  const base = h * 0.62, bw = w / beats, P = [[0,0],[.1,0],[.14,-5],[.18,0],[.26,0],[.28,5],[.31,-44],[.34,14],[.37,0],[.5,0],[.57,-11],[.65,0],[1,0]];
+  const pts = [];
+  for (let b = 0; b < beats; b++) P.forEach(p => pts.push([(b + p[0]) * bw, base + p[1] * h / 84]));
+  return pts;
+}
+function ecgSVG(pct){
+  const w = 600, h = 84, pts = ecgPoints(w, h, 6), s = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const cut = Math.max(0, Math.min(1, pct)) * w;
+  let dot = pts[0]; for (const p of pts) if (p[0] <= cut) dot = p;
+  const grid = Array.from({length: 13}, (_, i) => '<line class="grid" x1="' + i * 50 + '" y1="0" x2="' + i * 50 + '" y2="' + h + '"/>').join('');
+  return '<svg class="ecg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="cp"><rect x="0" y="0" width="' + cut + '" height="' + h + '"/></clipPath></defs>' + grid +
+    '<polyline class="base" fill="none" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="' + s + '"/>' +
+    '<polyline class="done" clip-path="url(#cp)" fill="none" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="' + s + '"/>' +
+    (pct > 0 && pct < 1 ? '<circle class="dot" cx="' + dot[0] + '" cy="' + dot[1] + '" r="5"/>' : '') + '</svg>';
+}
+
+/* ---------- home ---------- */
+function nextAction(){
+  const due = dueKeys().length, t = nextTopic();
+  if (due >= 10) return {t:'Review ' + due + ' due cards', sub:'Reviews first: they keep what you know from fading', fn: review};
+  if (t){ const f = fieldOf(t.fid), n = Math.min(S.per, t.keys.filter(k => !S.srs[k]).length); return {t:'Learn: ' + t.name, sub: f.name + ' · ' + n + ' new cards', fn: () => learn(t)}; }
+  if (due) return {t:'Review ' + due + ' due cards', fn: review};
+  return {t:'Drill weak spots', sub:'All focused fields covered — nothing due right now', fn: () => practise()};
+}
+function home(){
+  clearInterval(rapidT);
+  shell(false); screen = 'home'; session = null;
+  if (!S.onboarded) return onboarding();
+  const due = dueKeys().length, na = nextAction(), n = todayN(), pct = n / S.goal;
+  const total = Object.keys(ITEMS).length, nSeen = seen(Object.keys(ITEMS));
+  const fieldsHTML = FIELDS.map(f => {
+    const m = mastery(f.keys), s = seen(f.keys), d = dueIn(f.keys), off = S.focus.length && !S.focus.includes(f.id) && f.id !== 'ai';
+    return '<button class="unit' + (off ? ' off' : '') + (s === f.keys.length && m >= .8 ? ' done' : '') + '" data-f="' + f.id + '"><div class="num">' + esc(f.code) + '</div><div class="sp"><div class="ttl">' + esc(f.name) + '</div><div class="tiny muted">' + s + ' of ' + f.keys.length + ' seen · ' + Math.round(m * 100) + '% solid</div><div class="bar"><i style="width:' + m * 100 + '%"></i></div></div>' + (d ? '<span class="duepill">' + d + ' due</span>' : '') + '</button>';
+  }).join('');
+  $app.innerHTML =
+    '<div class="hdr"><div class="logo">Rounds<span>.</span></div><div class="sp"></div><span class="chip" title="Day streak">🔥 ' + streakShown() + '</span><span class="chip" title="Cards due">' + due + ' due</span></div>' +
+    '<div class="card hero"><div class="row small"><span>Today</span><span class="sp"></span><span>' + nSeen + ' of ' + total + ' cards seen</span></div>' + ecgSVG(pct) +
+    '<div class="goal"><b>' + n + '</b><span class="muted">of ' + S.goal + ' answers today' + (n >= S.goal ? ' — goal reached' : '') + '</span></div>' +
+    '<button class="btn" id="cont">' + esc(na.t) + '</button>' + (na.sub ? '<p class="tiny muted" style="text-align:center;margin:8px 0 0">' + esc(na.sub) + '</p>' : '') +
+    (due && due < 10 ? '<button class="btn ghost" id="rev" style="margin-top:10px">Review ' + due + ' due</button>' : '') + '</div>' +
+    '<div class="card"><div class="row"><b class="sp">Focus</b><button class="link" id="fall">' + (S.focus.length ? 'Study all fields' : 'Choose fields') + '</button></div>' +
+    '<p class="tiny muted" style="margin:2px 0 0">' + (S.focus.length ? 'Learning, reviews, rapid fire and exams use only the fields below.' : 'All fields are in your daily mix. Tap fields to narrow it down.') + '</p>' +
+    '<div class="chips">' + FIELDS.filter(f => f.id !== 'ai').map(f => '<button class="fchip' + (S.focus.includes(f.id) ? ' on' : '') + '" data-fc="' + f.id + '">' + esc(f.name) + '</button>').join('') + '</div></div>' +
+    '<div class="grid2">' +
+      '<button class="tile" id="t-rapid"><b>Rapid fire</b><span>60 seconds of doses and values · best ' + (S.best.rapid || 0) + '</span></button>' +
+      '<button class="tile" id="t-exam"><b>Mock exam</b><span>20 mixed questions, results at the end</span></button>' +
+      (CL ? '<button class="tile ai" id="t-case"><b>Clinical case</b><span>Work through a case step by step with feedback</span></button>' +
+      '<button class="tile ai" id="t-quiz"><b>Quiz me on…</b><span>Fresh questions on any topic you type</span></button>' : '') +
+      '<button class="tile" id="t-weak" ' + (nSeen ? '' : 'disabled') + '><b>Weak spots</b><span>Your most-missed cards</span></button>' +
+      '<button class="tile" id="t-set"><b>Settings</b><span>Daily goal, backup, sources</span></button>' +
+    '</div><h3 class="lvh">Fields</h3>' + fieldsHTML +
+    '<p class="tiny muted" style="text-align:center;margin-top:20px">' + esc(syncNote || 'Saving progress…') + '<br>Content checked ' + esc(D.version) + '. Always confirm doses against local protocols.</p>';
+  on('#cont', na.fn); on('#rev', review); on('#t-rapid', rapid); on('#t-exam', exam); on('#t-case', caseHome); on('#t-quiz', quizHome); on('#t-weak', () => practise()); on('#t-set', settings);
+  on('#fall', () => { if (S.focus.length){ S.focus = []; save(); home(); } else { const c = $app.querySelector('.chips'); c.scrollIntoView({behavior:'smooth', block:'center'}); } });
+  $app.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { const id = b.dataset.fc; S.focus = S.focus.includes(id) ? S.focus.filter(x => x !== id) : S.focus.concat(id); save(); const y = window.scrollY; home(); window.scrollTo(0, y); });
+  $app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => fieldScreen(b.dataset.f));
+  window.scrollTo(0, 0);
+}
+function fieldScreen(id){
+  shell(false); screen = 'field';
+  const f = fieldOf(id), m = mastery(f.keys), only = S.focus.length === 1 && S.focus[0] === id;
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="Back">✕</button><span class="code">' + esc(f.code) + '</span><span class="sp"></span><span class="chip">' + dueIn(f.keys) + ' due</span></div>' +
+    '<h1 style="font-size:30px">' + esc(f.name) + '</h1><p class="muted">' + esc(f.sub) + '</p>' +
+    '<div class="row small" style="margin-bottom:14px"><span>Solid</span><div class="bar sp"><i style="width:' + m * 100 + '%"></i></div><b>' + Math.round(m * 100) + '%</b></div>' +
+    (id !== 'ai' ? '<button class="btn ' + (only ? 'ghost' : 'navy') + '" id="only" style="margin-bottom:10px">' + (only ? 'Back to studying all fields' : 'Study only this field') + '</button>' : '') +
+    '<button class="btn ghost" id="pr" style="margin-bottom:14px" ' + (seen(f.keys) ? '' : 'disabled') + '>Practise this field</button>' +
+    '<div class="card">' + f.topics.map(t => { const s = seen(t.keys), tm = mastery(t.keys), nw = t.keys.length - s;
+      return '<button class="unit" style="border:0;padding:10px 0;margin:0;border-bottom:1px solid var(--line);border-radius:0" data-t="' + t.id + '"><div class="sp"><div class="ttl">' + esc(t.name) + '</div><div class="tiny muted">' + t.keys.length + ' cards · ' + (nw ? nw + ' new' : 'all seen') + ' · ' + Math.round(tm * 100) + '% solid' + (dueIn(t.keys) ? ' · <b style="color:var(--red)">' + dueIn(t.keys) + ' due</b>' : '') + '</div><div class="bar"><i style="width:' + tm * 100 + '%"></i></div></div><span class="link">' + (nw ? 'Learn' : 'Practise') + '</span></button>'; }).join('') + '</div>' +
+    '<p class="tiny muted">Based on: ' + esc(f.src) + '. Guidelines change — check the current version and your hospital protocols before acting on a dose.</p>';
+  on('#quit', home);
+  on('#only', () => { S.focus = only ? [] : [id]; save(); fieldScreen(id); });
+  on('#pr', () => practise(id));
+  $app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = topicOf(id, b.dataset.t); if (t.keys.some(k => !S.srs[k])) learn(t); else practise(id, t.id); });
+  window.scrollTo(0, 0);
+}
+function onboarding(){
+  shell(false); screen = 'onb';
+  $app.innerHTML = '<div class="hdr"><div class="logo">Rounds<span>.</span></div></div>' +
+    '<h1 style="font-size:32px;margin-bottom:10px">Keep the essentials sharp after graduation</h1>' +
+    '<p class="muted">' + Object.keys(ITEMS).length + ' high-yield cards across ' + FIELDS.length + ' fields: doses, thresholds, first-line treatments and red flags. You are tested first; what you already know moves out to long intervals, what you miss comes back until it sticks.</p>' +
+    '<div class="card"><b>Pick what to start with</b><p class="tiny muted" style="margin:2px 0 0">Leave all off to mix every field. You can change this any time.</p><div class="chips">' +
+    FIELDS.map(f => '<button class="fchip' + (S.focus.includes(f.id) ? ' on' : '') + '" data-fc="' + f.id + '">' + esc(f.name) + '</button>').join('') + '</div></div>' +
+    '<div class="card"><div class="toggle"><span><b>Daily goal</b><br><span class="tiny muted">Answers per day</span></span><select id="goal">' + [10, 20, 30, 50, 80].map(g => '<option' + (g === S.goal ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div></div>' +
+    '<button class="btn" id="go">Start the first session</button>';
+  $app.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { const id = b.dataset.fc; S.focus = S.focus.includes(id) ? S.focus.filter(x => x !== id) : S.focus.concat(id); b.classList.toggle('on'); });
+  document.getElementById('goal').onchange = e => { S.goal = +e.target.value; };
+  on('#go', () => { S.onboarded = true; save(); learn(); });
+}
+
+/* ---------- AI: clinical case ---------- */
+async function needAI(title){
+  shell(false); screen = 'ai';
+  $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">' + esc(title) + '</h2></div><p class="muted"><span class="spin"></span> Loading…</p>';
+  on('#quit', home);
+  const sample = await use('sample');
+  if (screen !== 'ai') return null;
+  if (!sample){
+    $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">' + esc(title) + '</h2></div><div class="card"><p>This needs Claude to be available in this view (open the app while signed in to Claude). Everything else works without it.</p></div>';
+    on('#quit', home); return null;
+  }
+  return sample;
+}
+const fieldSelect = (sel) => '<select id="fs" style="width:100%">' + FIELDS.filter(f => f.id !== 'ai').map(f => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>' + esc(f.name) + '</option>').join('') + '<option value="any">Surprise me (any field)</option></select>';
+async function caseHome(){
+  const ai = await needAI('Clinical case'); if (!ai) return;
+  const sel = S.focus[0] || 'er';
+  $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">Clinical case</h2></div>' +
+    '<p class="muted">A realistic case unfolds in up to four steps. At each step you write what you would do or think; you get a verdict, the model answer and the next development.</p>' +
+    '<div class="card"><b>Field</b>' + fieldSelect(sel) + '<div class="toggle"><span><b>Setting</b></span><select id="set"><option>Emergency department</option><option>Ward / on call</option><option>General practice</option></select></div></div>' +
+    '<button class="btn" id="go">Start the case</button><p class="tiny muted">AI-generated for practice. It can be wrong: treat it as a sparring partner, not a reference.</p>';
+  on('#quit', home);
+  on('#go', () => { const v = document.getElementById('fs').value; runCase(ai, v === 'any' ? pick(FIELDS.filter(f => f.id !== 'ai')).name : fieldOf(v).name, document.getElementById('set').value); });
+}
+function runCase(ai, field, setting){
+  shell(false); screen = 'ai';
+  const msgs = [], sys = 'You are an experienced attending physician running a realistic clinical case to keep a newly graduated doctor sharp on core knowledge. Practice context: Europe, current mainstream guidelines (ERC, ESC, ESCMID, NICE where relevant). Field: ' + field + '. Setting: ' + setting + '. Choose a common or must-not-miss presentation suitable for a junior doctor. Run the case in at most 4 short steps; each step ends with one focused question (next investigation, diagnosis, immediate management, dose, or disposition). Be concise and clinically precise; give drug doses in standard adult units. Always reply ONLY with JSON. First reply: {"title": string, "stage": string (presentation with key history, vitals and findings, 2-5 sentences), "question": string}. After each answer from the doctor reply: {"verdict": "correct"|"partial"|"incorrect", "feedback": string (2-4 sentences, specific, mention the guideline when relevant), "model": string (the ideal answer in 1-3 sentences), "stage": string (what happens next, or empty when the case ends), "question": string (next question, or empty), "done": boolean, "summary": string (when done: three key teaching points separated by " | ")}. Start now.';
+  let step = 0, score = 0;
+  $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp" id="ct">' + esc(field) + '</h2></div><div class="chat" id="chat"></div><div id="inp"></div>';
+  on('#quit', caseHome);
+  const chat = document.getElementById('chat'), inp = document.getElementById('inp');
+  const add = html => { chat.insertAdjacentHTML('beforeend', html); window.scrollTo(0, document.body.scrollHeight); };
+  const ask = () => {
+    inp.innerHTML = '<textarea id="txt" placeholder="Your answer: what do you do or think next?"></textarea><button class="btn navy" id="send" style="margin-top:8px">Submit</button>';
+    on('#send', () => { const v = document.getElementById('txt').value.trim(); if (!v) return; add('<div class="bub me"><div class="who">You</div>' + esc(v) + '</div>'); msgs.push({role:'user', content:v}); call(); }, inp);
+  };
+  const call = async () => {
+    inp.innerHTML = '<p class="muted"><span class="spin"></span> Thinking…</p>';
+    try {
+      const r = await ai(msgs.length ? [{role:'user', content: sys}, ...msgs] : sys, {modelTier:'default', cache:false});
+      if (screen !== 'ai') return;
+      const j = parseJSON(r.text);
+      if (!j){ add('<div class="bub them">' + esc(r.text) + '</div>'); inp.innerHTML = ''; return; }
+      msgs.push({role:'assistant', content: JSON.stringify(j)});
+      if (j.title) document.getElementById('ct').textContent = j.title;
+      if (j.verdict){
+        step++; if (j.verdict === 'correct') score += 1; else if (j.verdict === 'partial') score += .5;
+        add('<div class="bub them"><div class="who">Attending</div><span class="verdict ' + esc(j.verdict) + '">' + esc(j.verdict[0].toUpperCase() + j.verdict.slice(1)) + '.</span> ' + esc(j.feedback) + (j.model ? '<div class="note" style="margin:8px 0 0"><b>Model answer:</b> ' + esc(j.model) + '</div>' : '') + '</div>');
+      }
+      if (j.stage) add('<div class="bub them"><div class="who">Case</div><span class="sf" style="font-size:18px">' + esc(j.stage) + '</span>' + (j.question ? '<p style="margin:8px 0 0"><b>' + esc(j.question) + '</b></p>' : '') + '</div>');
+      if (j.done || !j.question || step >= 5){
+        bumpDay(); S.todayN += 3; save();
+        add('<div class="card" style="margin-top:6px"><b>Case closed · ' + score + ' / ' + step + '</b>' + (j.summary ? String(j.summary).split('|').map(p => '<div class="exrow small">' + esc(p.trim()) + '</div>').join('') : '') + '</div>');
+        inp.innerHTML = '<button class="btn" id="again">Another case</button><button class="btn ghost" id="hm" style="margin-top:10px">Home</button>';
+        on('#again', () => runCase(ai, field, setting), inp); on('#hm', home, inp);
+      } else ask();
+    } catch(e){ inp.innerHTML = '<p class="muted">' + (e && e.code === 'rate_limited' ? 'Busy — try again in a minute.' : 'The case could not continue right now.') + '</p><button class="btn ghost" id="retry">Try again</button>'; on('#retry', call, inp); }
+  };
+  call();
+}
+
+/* ---------- AI: quiz me ---------- */
+async function quizHome(){
+  const ai = await needAI('Quiz me on…'); if (!ai) return;
+  $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">Quiz me on…</h2></div>' +
+    '<p class="muted">Type any topic — a drug, a guideline, a presentation, a rotation you are starting — and get fresh questions with explanations. Keep the good ones in your spaced reviews.</p>' +
+    '<input class="ans" id="tp" placeholder="e.g. hyponatraemia, DOACs, paediatric fever, GCA">' +
+    '<div class="chips">' + ['Hyponatraemia', 'Anticoagulation in AF', 'Acute asthma', 'Chest pain triage', 'Insulin regimens', 'Antibiotics in pregnancy'].map(t => '<button class="fchip" data-tp="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' +
+    '<div class="toggle"><span><b>Questions</b></span><select id="nq"><option>5</option><option selected>8</option><option>12</option></select></div>' +
+    '<button class="btn" id="go" style="margin-top:12px">Make my quiz</button><div id="out"></div>';
+  on('#quit', home);
+  $app.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { document.getElementById('tp').value = b.dataset.tp; });
+  on('#go', async () => {
+    const topic = document.getElementById('tp').value.trim(), n = +document.getElementById('nq').value; if (topic.length < 3) return;
+    const out = document.getElementById('out'), go = document.getElementById('go'); go.disabled = true;
+    out.innerHTML = '<p class="muted"><span class="spin"></span> Writing ' + n + ' questions…</p>';
+    const instr = 'Write ' + n + ' high-yield single-best-answer questions on "' + topic + '" for a newly graduated doctor practising in Europe, consistent with current mainstream guidelines. Focus on what a junior doctor must know and must not get wrong: diagnosis, first-line management, doses, red flags, monitoring. Short clinical stems. Exactly 3 plausible distractors each. Reply ONLY with JSON: {"questions":[{"q": string, "a": string (the correct answer), "d": [string, string, string], "x": string (1-2 sentence explanation)}]}';
+    try {
+      const r = await ai(instr, {modelTier:'default'});
+      const j = parseJSON(r.text), qs = j && Array.isArray(j.questions) ? j.questions.filter(q => q && q.q && q.a && Array.isArray(q.d) && q.d.length >= 2) : [];
+      if (screen !== 'ai') return;
+      if (!qs.length){ out.innerHTML = '<p class="muted">Could not make a quiz from that — try rephrasing the topic.</p>'; go.disabled = false; return; }
+      runQuiz(topic, qs.map(q => ({q: String(q.q), a: String(q.a), d: q.d.slice(0, 3).map(String), x: String(q.x || '')})));
+    } catch(e){ out.innerHTML = '<p class="muted">' + (e && e.code === 'rate_limited' ? 'Busy — try again in a minute.' : 'Not available right now.') + '</p>'; go.disabled = false; }
+  });
+}
+function runQuiz(topic, qs){
+  const temp = qs.map((q, i) => { const k = 'T:' + i; ITEMS[k] = Object.assign({type:'q', k, fid:'ai', tid:'tmp'}, q); return k; });
+  runSession({title: topic, steps: temp.map(k => ({t:'mcq', it: Object.assign({}, ITEMS[k], {fid:'ai'}), key:k, opts: shuffle([ITEMS[k].a, ...ITEMS[k].d]), noRetry:true, quiz:true})), onDone: res => {
+    shell(false); screen = 'done'; session = null;
+    const acc = Math.round(res.ok / Math.max(1, res.ok + res.bad) * 100);
+    $app.innerHTML = '<div class="done-screen"><h1 style="font-size:36px;color:var(--navy)">' + acc + '%</h1><p class="muted">' + esc(topic) + ' · ' + res.ok + ' of ' + (res.ok + res.bad) + ' correct</p>' +
+      '<div class="card" style="text-align:left"><b>Keep these in your reviews?</b><p class="tiny muted">AI-written: untick anything that looks wrong.</p>' +
+      temp.map((k, i) => '<label class="exrow small" style="align-items:flex-start"><input type="checkbox" data-k="' + i + '" checked style="width:22px;height:22px;flex:none"><span><b>' + esc(ITEMS[k].q) + '</b><br>' + esc(ITEMS[k].a) + '</span></label>').join('') + '</div>' +
+      '<button class="btn" id="keep">Add ticked cards</button><button class="btn ghost" id="skip" style="margin-top:10px">Skip</button></div>';
+    on('#keep', () => {
+      $app.querySelectorAll('[data-k]').forEach(c => { if (!c.checked) return; const it = ITEMS[temp[+c.dataset.k]], id = hash(it.q + now() + Math.random());
+        S.custom.push({id, topic, q:it.q, a:it.a, d:it.d, x:it.x}); setNew('X:' + id, !res.missed.includes(temp[+c.dataset.k])); });
+      temp.forEach(k => delete ITEMS[k]); registerCustom(); save(); home();
+    });
+    on('#skip', () => { temp.forEach(k => { delete ITEMS[k]; delete S.srs[k]; }); save(); home(); });
+  }});
+}
+
+/* ---------- settings ---------- */
+function settings(){
+  shell(false); screen = 'set';
+  const ex = S.exams.slice(-5);
+  $app.innerHTML = '<div class="top"><button class="x" id="quit">✕</button><h2 class="sp">Settings</h2></div>' +
+    '<div class="card"><div class="toggle"><span><b>Daily goal</b><br><span class="tiny muted">Answers per day</span></span><select id="goal">' + [10, 20, 30, 50, 80].map(g => '<option' + (g === S.goal ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div>' +
+    '<div class="toggle"><span><b>New cards per session</b></span><select id="per">' + [5, 8, 12, 16].map(g => '<option' + (g === S.per ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div></div>' +
+    (ex.length ? '<div class="card"><b>Recent mock exams</b>' + ex.map(e => '<div class="exrow small"><span class="sp">' + esc(e.d) + '</span><b>' + e.acc + '%</b><span class="muted">' + e.n + ' q</span></div>').join('') + '</div>' : '') +
+    '<div class="card"><b>Backup</b><p class="small muted">' + esc(syncNote) + ' You can also keep a backup code.</p><button class="btn ghost" id="cp">Copy backup code</button><textarea id="rs" style="min-height:80px;margin-top:10px;font-size:13px;font-family:monospace" placeholder="Paste a backup code here to restore"></textarea><button class="btn ghost" id="rst" style="margin-top:8px">Restore from code</button><p class="tiny" id="bmsg"></p></div>' +
+    '<div class="card small"><b>How Rounds works</b><p>Every card is tested first. If you get it right the first time, it jumps straight to a one-day interval and then spreads out (3 days, a week, two weeks, a month and beyond). If you miss it, you see it again in the same session and it comes back within minutes. Fill-in cards start as multiple choice and switch to typed recall once they are solid. Flip cards are self-graded: be honest.</p>' +
+    '<p><b>Sources.</b> Content follows mainstream European practice: ' + FIELDS.filter(f => f.id !== 'ai').map(f => esc(f.code) + ' — ' + esc(f.src)).join('; ') + '. Checked ' + esc(D.version) + '.</p>' +
+    '<p>This is a memory aid, not a prescribing reference. Doses and thresholds differ between countries, hospitals and guideline updates: always confirm against the current guideline, your formulary and local protocols. AI cases and quizzes can contain errors.</p></div>' +
+    '<div class="card"><div class="toggle"><span>Reset all progress</span><button class="link" style="color:var(--red)" id="reset">Reset</button></div></div>';
+  on('#quit', home);
+  document.getElementById('goal').onchange = e => { S.goal = +e.target.value; save(); };
+  document.getElementById('per').onchange = e => { S.per = +e.target.value; save(); };
+  const code = () => btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  on('#cp', async () => { const m = document.getElementById('bmsg'); try { await navigator.clipboard.writeText(code()); m.textContent = 'Backup code copied — paste it into Notes to keep it safe.'; } catch(e){ document.getElementById('rs').value = code(); m.textContent = 'Copy the code shown in the box.'; } });
+  on('#rst', () => { const m = document.getElementById('bmsg'); try { const d = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('rs').value.trim())))); if (!d.srs) throw 0; S = Object.assign(fresh(), d); registerCustom(); save(); m.textContent = 'Restored.'; } catch(e){ m.textContent = 'That code is not valid.'; } });
+  let armed = false;
+  on('#reset', e => { if (!armed){ armed = true; e.target.textContent = 'Tap again to confirm'; return; } S = fresh(); S.onboarded = true; save(); home(); });
+}
+
+/* ---------- boot ---------- */
+window.__dbg = { S: () => S, ITEMS: () => ITEMS, cur: () => session && session.steps[session.i], age: ms => { Object.values(S.srs).forEach(x => x.due -= ms); save(); } };
+(window.ROUNDS_DATA ? Promise.resolve(window.ROUNDS_DATA) : fetch('data.json').then(r => r.json())).then(d => { prep(d); home(); }).catch(e => { console.error(e); $app.innerHTML = '<div class="boot"><div class="mark">Rounds<span>.</span></div><p>Could not load the deck. Please reload.</p></div>'; });
+}
+
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>
